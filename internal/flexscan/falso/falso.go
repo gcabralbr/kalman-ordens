@@ -4,7 +4,11 @@
 package falso
 
 import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -90,6 +94,12 @@ type Falso struct {
 	webhooks      []map[string]any
 	falhaWebhooks map[string]int
 	naoAchadaPor  time.Duration
+	// v1.37: o secret de cada cadastro (id → 64 hex; o GET mostra "**" + os últimos 4), o de antes
+	// da última rotação e como o notifier falso assina ("" = assina com o vigente)
+	segredos    map[string]string
+	anteriores  map[string]string
+	modoAssinar string
+	rotacoes    int
 }
 
 // Novo sobe a Flexscan falsa (httptest, porta livre).
@@ -149,6 +159,8 @@ func (f *Falso) servir(w http.ResponseWriter, r *http.Request) {
 		}
 	case r.URL.Path == "/webhooks" && (r.Method == http.MethodGet || r.Method == http.MethodPost):
 		f.cadastroWebhooks(w, r)
+	case strings.HasPrefix(r.URL.Path, "/webhooks/") && strings.HasSuffix(r.URL.Path, "/secret") && r.Method == http.MethodPost:
+		f.rotacionar(w, strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/webhooks/"), "/secret"))
 	default:
 		responder(w, http.StatusNotFound, map[string]any{"title": "not found"})
 	}
@@ -593,7 +605,14 @@ func (f *Falso) cadastroWebhooks(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		recs := make([]any, 0, len(f.webhooks))
 		for _, c := range f.webhooks {
-			recs = append(recs, c)
+			m := map[string]any{}
+			for k, v := range c {
+				m[k] = v
+			}
+			if sg := f.segredos[fmt.Sprint(c["id"])]; sg != "" {
+				m["secret"] = "**" + sg[len(sg)-4:]
+			}
+			recs = append(recs, m)
 		}
 		responder(w, http.StatusOK, map[string]any{"records": recs})
 		return
@@ -606,7 +625,118 @@ func (f *Falso) cadastroWebhooks(w http.ResponseWriter, r *http.Request) {
 	c["id"] = fmt.Sprintf("wh-%d", len(f.webhooks)+1)
 	c["created_at"], c["created_by"] = f.agora().UTC().Format(time.RFC3339), f.Usuario
 	f.webhooks = append(f.webhooks, c)
-	responder(w, http.StatusOK, c)
+	// v1.37: a API gera o secret e o devolve só nesta resposta
+	resp := map[string]any{}
+	for k, v := range c {
+		resp[k] = v
+	}
+	resp["secret"] = f.novoSegredoLocked(fmt.Sprint(c["id"]))
+	responder(w, http.StatusOK, resp)
+}
+
+// novoSegredoLocked: 64 hex novos para o cadastro; o de antes vira o anterior.
+func (f *Falso) novoSegredoLocked(id string) string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	sg := hex.EncodeToString(b)
+	if f.segredos == nil {
+		f.segredos, f.anteriores = map[string]string{}, map[string]string{}
+	}
+	if v := f.segredos[id]; v != "" {
+		f.anteriores[id] = v
+	}
+	f.segredos[id] = sg
+	return sg
+}
+
+// rotacionar (v1.37): POST /webhooks/{id}/secret — o secret novo na hora, mesmo id.
+func (f *Falso) rotacionar(w http.ResponseWriter, id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if st := f.falhaWebhooks["ROTACAO"]; st != 0 {
+		delete(f.falhaWebhooks, "ROTACAO")
+		responder(w, st, map[string]any{"code": st, "title": "webhook error", "description": "falha programada"})
+		return
+	}
+	for _, c := range f.webhooks {
+		if fmt.Sprint(c["id"]) == id {
+			f.rotacoes++
+			responder(w, http.StatusOK, map[string]any{"id": id, "secret": f.novoSegredoLocked(id)})
+			return
+		}
+	}
+	responder(w, http.StatusNotFound, map[string]any{"code": 404, "title": "webhook not found"})
+}
+
+// Segredos (v1.37): os secrets vigentes e os anteriores (o teste procura por eles no que a ponte grava).
+func (f *Falso) Segredos() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var r []string
+	for _, v := range f.segredos {
+		r = append(r, v)
+	}
+	for _, v := range f.anteriores {
+		r = append(r, v)
+	}
+	return r
+}
+
+// Rotacoes (v1.37): quantas rotações de secret a falsa atendeu.
+func (f *Falso) Rotacoes() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.rotacoes
+}
+
+// AssinarWebhooks (v1.37): como o notifier falso assina os próximos webhooks. "" ou "sim" = com o
+// secret vigente do último cadastro; "nao" = sem os headers; "anterior" = com o secret de antes da
+// rotação; "errada" = outro secret; "velha" = timestamp de 10 min atrás; "v2" = prefixo v2=;
+// "so_ts" = só o X-Iflex-Timestamp.
+func (f *Falso) AssinarWebhooks(modo string) {
+	f.mu.Lock()
+	f.modoAssinar = modo
+	f.mu.Unlock()
+}
+
+// CabecalhosWebhook (v1.37): os headers X-Iflex-* do webhook com este corpo, como o notifier manda
+// (sem secret no cadastro, nenhum header).
+func (f *Falso) CabecalhosWebhook(corpo []byte) http.Header {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	h := http.Header{}
+	if f.modoAssinar == "nao" || len(f.webhooks) == 0 {
+		return h
+	}
+	id := fmt.Sprint(f.webhooks[len(f.webhooks)-1]["id"])
+	sg := f.segredos[id]
+	switch f.modoAssinar {
+	case "anterior":
+		sg = f.anteriores[id]
+	case "errada":
+		sg = strings.Repeat("0", 64)
+	}
+	if sg == "" {
+		return h
+	}
+	agora := f.agora()
+	if f.modoAssinar == "velha" {
+		agora = agora.Add(-10 * time.Minute)
+	}
+	ts := strconv.FormatInt(agora.Unix(), 10)
+	m := hmac.New(sha256.New, []byte(sg))
+	m.Write([]byte(ts + "."))
+	m.Write(corpo)
+	pref := "v1="
+	if f.modoAssinar == "v2" {
+		pref = "v2="
+	}
+	h.Set("X-Iflex-Webhook-Id", id)
+	h.Set("X-Iflex-Timestamp", ts)
+	if f.modoAssinar != "so_ts" {
+		h.Set("X-Iflex-Signature", pref+hex.EncodeToString(m.Sum(nil)))
+	}
+	return h
 }
 
 // Webhooks: as URLs cadastradas, na ordem.
@@ -652,14 +782,17 @@ func (f *Falso) Gatilhos(url string) []string {
 func (f *Falso) CadastrarWebhook(url string, triggers ...string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.webhooks = append(f.webhooks, map[string]any{"id": fmt.Sprintf("wh-%d", len(f.webhooks)+1), "url": url, "triggers": triggers,
+	id := fmt.Sprintf("wh-%d", len(f.webhooks)+1)
+	f.webhooks = append(f.webhooks, map[string]any{"id": id, "url": url, "triggers": triggers,
 		"target": map[string]any{"type": "user", "id": f.Usuario}, "created_at": f.agora().UTC().Format(time.RFC3339), "created_by": f.Usuario})
+	f.novoSegredoLocked(id) // v1.37: quem cadastrou por fora ficou com o secret; a ponte não o conhece
 }
 
 // LimparWebhooks: o cadastro some (como depois da troca de senha de 23/10).
 func (f *Falso) LimparWebhooks() {
 	f.mu.Lock()
 	f.webhooks = nil
+	f.segredos, f.anteriores = nil, nil
 	f.mu.Unlock()
 }
 

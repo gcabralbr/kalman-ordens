@@ -41,6 +41,8 @@ func ConfigDe(c config.Config) Config {
 		Agenda:         agendaOuSempre(AgendaDe(c)),
 		SemRespostaMax: c.Inteiro("FLEXSCAN_SEM_RESPOSTA_N", 3),
 		FaltasWebhook:  c.Inteiro("FLEXSCAN_WEBHOOK_FALTAS_N", 3),
+		// v1.37: o erro de valor é conferido na partida (ConferirConfig)
+		Assinatura: modoOuDesligada(c.Texto("FLEXSCAN_WEBHOOK_ASSINATURA", "")),
 	}
 }
 
@@ -65,4 +67,12 @@ func agendaOuSempre(a Agenda, err error) *Agenda {
 		a = AgendaSempre
 	}
 	return &a
+}
+
+func modoOuDesligada(v string) string {
+	m, err := ModoAssinatura(v)
+	if err != nil {
+		return AssinaturaDesligada
+	}
+	return m
 }

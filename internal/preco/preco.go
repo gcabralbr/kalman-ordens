@@ -62,6 +62,9 @@ type HTTP struct {
 	// opcional (FONTE_DEGRADADA): o /saude da fonte (pnt-md-hml), lido a cada 5 s, dá o motivo
 	saudeURL string
 	motivo   string
+	// v1.37 (hmac-webhook, item c): o resultado da última leitura do /saude da fonte e quando foi
+	saudeRes string
+	saudeEm  time.Time
 }
 
 // ComSaude liga a leitura do /saude da fonte (o do pnt-md-hml; vazio = desligado). Antes de Iniciar.
@@ -75,32 +78,84 @@ func (h *HTTP) MotivoFonte() string {
 }
 
 func (h *HTTP) consultarSaude() {
-	m := ""
-	r, err := h.cliente.Get(h.saudeURL)
-	if err != nil {
-		m = "/saude da fonte sem resposta"
-	} else {
-		defer r.Body.Close()
-		var s struct {
-			Disponivel      *bool  `json:"disponivel"`
-			Motivo          string `json:"motivo"`
-			BookMotivo      string `json:"book_motivo"`
-			ReconexaoAlerta bool   `json:"reconexao_alerta"`
-			Reconexoes      int    `json:"reconexoes_seguidas"`
-		}
-		if json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&s) == nil && s.Disponivel != nil && !*s.Disponivel {
-			m = s.Motivo
-			if s.BookMotivo != "" && !strings.Contains(m, s.BookMotivo) {
-				m += " (" + s.BookMotivo + ")"
-			}
-			if s.Reconexoes > 0 {
-				m += fmt.Sprintf("; %d reconexao(oes) seguida(s)", s.Reconexoes)
-			}
-		}
-	}
+	m, res := lerSaude(h.cliente, h.saudeURL)
 	h.mu.Lock()
-	h.motivo = m
+	h.motivo, h.saudeRes, h.saudeEm = m, res, h.rel.Agora()
 	h.mu.Unlock()
+}
+
+// lerSaude: um GET do /saude da fonte. motivo é o que vai ao FONTE_DEGRADADA ("" = disponível);
+// resultado, o que o /saude do serviço mostra. v1.37 (hmac-webhook, item a): o texto separado por
+// tipo de erro — sem resposta (rede, conexão recusada, timeout), HTTP nnn (antes, um 404 dava motivo
+// vazio) e ilegível (200 sem o JSON esperado).
+func lerSaude(c *http.Client, url string) (motivo, resultado string) {
+	r, err := c.Get(url)
+	if err != nil {
+		return "/saude da fonte sem resposta", "sem resposta"
+	}
+	defer r.Body.Close()
+	if r.StatusCode != http.StatusOK {
+		t := fmt.Sprintf("HTTP %d", r.StatusCode)
+		return "/saude da fonte respondeu " + t, t
+	}
+	var s struct {
+		Disponivel      *bool  `json:"disponivel"`
+		Motivo          string `json:"motivo"`
+		BookMotivo      string `json:"book_motivo"`
+		ReconexaoAlerta bool   `json:"reconexao_alerta"`
+		Reconexoes      int    `json:"reconexoes_seguidas"`
+	}
+	if json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&s) != nil || s.Disponivel == nil {
+		return "/saude da fonte ilegivel", "ilegivel"
+	}
+	if *s.Disponivel {
+		return "", "disponivel"
+	}
+	m := s.Motivo
+	if s.BookMotivo != "" && !strings.Contains(m, s.BookMotivo) {
+		m += " (" + s.BookMotivo + ")"
+	}
+	if s.Reconexoes > 0 {
+		m += fmt.Sprintf("; %d reconexao(oes) seguida(s)", s.Reconexoes)
+	}
+	return m, "indisponivel: " + m
+}
+
+// ConferirSaude (v1.37, item b): uma leitura do /saude da fonte, na hora (a partida avisa se a URL
+// configurada não responde). ok = respondeu com o JSON esperado, disponível ou não. Vazio = sem /saude.
+func (h *HTTP) ConferirSaude() (ok bool, resultado string) {
+	if h.saudeURL == "" {
+		return true, ""
+	}
+	h.consultarSaude()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.saudeRes == "disponivel" || strings.HasPrefix(h.saudeRes, "indisponivel"), h.saudeRes
+}
+
+// SaudeFonte (v1.37, item c): a saude_url (host:porta/rota, sem esquema nem consulta) e o último
+// resultado, para o bloco "fonte" do /saude; sem /saude da fonte, saude_url null.
+func (h *HTTP) SaudeFonte() map[string]any {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.saudeURL == "" {
+		return map[string]any{"saude_url": nil, "saude_ultimo": nil}
+	}
+	var ult any
+	if !h.saudeEm.IsZero() {
+		ult = map[string]any{"em": h.saudeEm.In(relogio.Fuso).Format(time.RFC3339), "resultado": h.saudeRes}
+	}
+	return map[string]any{"saude_url": SemEsquema(h.saudeURL), "saude_ultimo": ult}
+}
+
+// SemEsquema: http://127.0.0.1:9096/saude?x=1 → 127.0.0.1:9096/saude.
+func SemEsquema(url string) string {
+	if _, resto, ok := strings.Cut(url, "://"); ok {
+		url = resto
+	}
+	url, _, _ = strings.Cut(url, "?")
+	url, _, _ = strings.Cut(url, "#")
+	return url
 }
 
 // NovaHTTP: base = http://172.16.110.51:9090; conceito = WINFUT.

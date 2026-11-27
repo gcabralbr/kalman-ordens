@@ -164,3 +164,34 @@ func TestVisaoRoboPnT(t *testing.T) {
 		t.Fatalf("a sem prefixo vazou para o REAL: %v", real.v)
 	}
 }
+
+// v1.37 (hmac-webhook): FLEXSCAN_WEBHOOK_ASSINATURA é do ambiente — o observa do SIMULADOR não vale
+// no REAL; no REAL por corretora, REAL_FLEXSCAN_<NOME>_WEBHOOK_ASSINATURA.
+func TestVisaoAssinaturaDoWebhook(t *testing.T) {
+	base := map[string]string{"AMBIENTES_PERMITIDOS": "SIM,REAL", "FLEXSCAN_WEBHOOK_ASSINATURA": "observa",
+		"REAL_FLEXSCAN_CORRETORAS": "85:BTG", "REAL_FLEXSCAN_BTG_CONTAS": "D-1", "REAL_FLEXSCAN_BTG_URL": "https://api", "REAL_FLEXSCAN_BTG_USUARIO": "u",
+		"REAL_FLEXSCAN_BTG_SENHA": "s"}
+	c := Novo(base)
+	a, _, err := c.LerAmbientes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sim, _ := c.Visao(a, dominio.AmbienteSimulador)
+	real, _ := c.Visao(a, dominio.AmbienteReal)
+	if sim.Texto("FLEXSCAN_WEBHOOK_ASSINATURA", "") != "observa" || real.Texto("FLEXSCAN_WEBHOOK_ASSINATURA", "") != "" {
+		t.Fatalf("SIMULADOR %q, REAL %q", sim.Texto("FLEXSCAN_WEBHOOK_ASSINATURA", ""), real.Texto("FLEXSCAN_WEBHOOK_ASSINATURA", ""))
+	}
+	crs, err := c.CorretorasFlexscan()
+	if err != nil || len(crs) != 1 {
+		t.Fatalf("corretoras: %v %v", crs, err)
+	}
+	if v := real.VisaoCorretora(crs[0]).Texto("FLEXSCAN_WEBHOOK_ASSINATURA", ""); v != "" {
+		t.Fatalf("BTG sem a chave própria: %q", v)
+	}
+	base["REAL_FLEXSCAN_BTG_WEBHOOK_ASSINATURA"] = "exige"
+	c = Novo(base)
+	real, _ = c.Visao(a, dominio.AmbienteReal)
+	if v := real.VisaoCorretora(crs[0]).Texto("FLEXSCAN_WEBHOOK_ASSINATURA", ""); v != "exige" {
+		t.Fatalf("BTG com a chave própria: %q", v)
+	}
+}

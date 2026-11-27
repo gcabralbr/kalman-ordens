@@ -184,3 +184,69 @@ func TestMotivoFonte(t *testing.T) {
 		t.Fatalf("sem resposta: motivo %q", m)
 	}
 }
+
+// v1.37 (hmac-webhook, itens a, b e c): o texto por tipo de erro, a conferência da partida e a
+// saude_url com o último resultado no /saude.
+func TestSaudeDaFontePorTipo(t *testing.T) {
+	var mu sync.Mutex
+	status, corpo := http.StatusOK, `{"disponivel": true}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		w.WriteHeader(status)
+		w.Write([]byte(corpo))
+	}))
+	defer srv.Close()
+	rel := relogio.NovoControlado(time.Date(2026, 11, 27, 10, 0, 0, 0, relogio.Fuso))
+	h := NovaHTTP(srv.URL, "WINFUT", rel)
+	if s := h.SaudeFonte(); s["saude_url"] != nil || s["saude_ultimo"] != nil {
+		t.Fatalf("sem /saude da fonte: %v", s)
+	}
+	if ok, res := h.ConferirSaude(); !ok || res != "" {
+		t.Fatalf("sem /saude da fonte, a partida não avisa: %v %q", ok, res)
+	}
+	h.ComSaude(srv.URL + "/saude?x=1")
+	if s := h.SaudeFonte(); s["saude_url"] != SemEsquema(srv.URL)+"/saude" || s["saude_ultimo"] != nil {
+		t.Fatalf("antes da primeira leitura: %v", s)
+	}
+	casos := []struct {
+		status            int
+		corpo             string
+		ok                bool
+		resultado, motivo string
+	}{
+		{http.StatusOK, `{"disponivel": true}`, true, "disponivel", ""},
+		{http.StatusOK, `{"disponivel": false, "motivo": "sem book"}`, true, "indisponivel: sem book", "sem book"},
+		{http.StatusNotFound, `404 page not found`, false, "HTTP 404", "/saude da fonte respondeu HTTP 404"},
+		{http.StatusOK, `<html>`, false, "ilegivel", "/saude da fonte ilegivel"},
+		{http.StatusOK, `{"outra": 1}`, false, "ilegivel", "/saude da fonte ilegivel"},
+	}
+	for _, c := range casos {
+		mu.Lock()
+		status, corpo = c.status, c.corpo
+		mu.Unlock()
+		if ok, res := h.ConferirSaude(); ok != c.ok || res != c.resultado {
+			t.Fatalf("%d %s: ok=%v %q", c.status, c.corpo, ok, res)
+		}
+		if m := h.MotivoFonte(); m != c.motivo {
+			t.Fatalf("%d %s: motivo %q", c.status, c.corpo, m)
+		}
+		ult := h.SaudeFonte()["saude_ultimo"].(map[string]any)
+		if ult["resultado"] != c.resultado || ult["em"] != "2026-11-27T10:00:00-03:00" {
+			t.Fatalf("o último resultado: %v", ult)
+		}
+	}
+	srv.Close()
+	if ok, res := h.ConferirSaude(); ok || res != "sem resposta" || h.MotivoFonte() != "/saude da fonte sem resposta" {
+		t.Fatalf("conexão recusada: %v %q %q", ok, res, h.MotivoFonte())
+	}
+}
+
+func TestSemEsquema(t *testing.T) {
+	for in, quer := range map[string]string{"http://127.0.0.1:9096/saude": "127.0.0.1:9096/saude",
+		"https://h:1/s?t=segredo#x": "h:1/s", "127.0.0.1:9096/saude": "127.0.0.1:9096/saude"} {
+		if got := SemEsquema(in); got != quer {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}

@@ -141,7 +141,7 @@ protegida (capturas `FE` e `FP`). O `avanca` também move a ponte (consulta ativ
 | `flx_recebe METODO [campo=valor ...] [id=ID] [id=>NOME]` | o próximo pedido de alteração (POST, PUT, DELETE) que a Flexscan falsa recebeu casa: campos do corpo JSON (número como número; `campo=-` = ausente); `id=` confere a ordem (PUT/DELETE); `id=>NOME` captura o id (no POST, o da ordem criada). As consultas (GET) não entram na fila |
 | `flx_nada` | nenhum pedido de alteração pendente |
 | `flx_executa ID [qtd=N] preco=P` | a bolsa executa N (padrão: o restante) a P |
-| `flx_webhook ID [ID ...]` | o webhook com a lista de retratos (estratégia sorder) dessas ordens, na ordem dada |
+| `flx_webhook [status=N] ID [ID ...]` | o webhook com a lista de retratos (estratégia sorder) dessas ordens, na ordem dada; o receptor responde 200 (v1.37: `status=401` = recusado pela assinatura, modo `exige`) |
 | `flx_webhook_corpo CORPO` | o webhook com o corpo cru (o resto da linha; `$NOME` resolvido) |
 | `flx_webhook_http METODO /caminho [corpo]` | um pedido qualquer ao receptor; `resposta _status=N` confere |
 | `flx_fora_do_ar sim\|nao` | (v1.28) a Flexscan falsa responde 503 a todo pedido, login inclusive, até `nao` |
@@ -154,6 +154,7 @@ protegida (capturas `FE` e `FP`). O `avanca` também move a ponte (consulta ativ
 | `flx_token_expira` | todo token atual passa a dar 401 |
 | `flx_login recusa\|senha\|aceita` | os logins seguintes falham (transitório; `senha`: 3402, definitivo) ou voltam a passar |
 | `flx_webhooks limpa` / `falha=STATUS metodo=GET\|POST` / `cadastra url=U [triggers=a,b]` / `n=N [url=U]` | (v1.21) o cadastro de webhooks da falsa: some; a próxima chamada com o método responde STATUS; um cadastro feito por fora; confere quantos há (com essa URL) |
+| `flx_assinatura sim\|nao\|anterior\|errada\|velha\|v2\|so_ts` | (v1.37) como o notifier falso assina os webhooks seguintes: com o secret vigente do último cadastro (o padrão), sem os headers, com o secret de antes da rotação, com outro secret, com o timestamp de 10 min atrás, com o prefixo `v2=`, só com o `X-Iflex-Timestamp`. A falsa gera o secret no `POST /webhooks` (64 hex, só na resposta; o GET mostra `**` + 4) e na rotação (`POST /webhooks/{id}/secret`); `flx_webhooks falha=STATUS metodo=ROTACAO` faz a próxima rotação falhar. O `flx_trafego` também procura os secrets da falsa |
 | `flx_nao_achada 250ms` | (v1.21) o GET da ordem responde 404 "Order not found" até esse tempo depois do POST (`0` desliga), como o apisim de 27/10 |
 | `contrato ARQUIVO SECAO [caminho]` | a última resposta HTTP (ou o `caminho` dentro dela, ex.: `flexscan`) tem a forma do primeiro bloco ```json depois de `### SECAO` no ARQUIVO (relativo à raiz): as mesmas chaves nos dois sentidos, cada item das listas, o tipo JSON quando os dois lados não são null |
 | `contrato_evento ARQUIVO SECAO` | (v1.36.2) os `dados` do último evento casado por `evento` têm a forma do exemplo da SECAO, como no `contrato` |

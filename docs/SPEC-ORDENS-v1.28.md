@@ -76,6 +76,9 @@ O contrato da SPEC-AMBIENTES-v1 §10.1 com os quatro campos da agenda no `saude`
     "webhook_recadastrado_em": null, "webhook_faltas_seguidas": 0, "webhook_esperado": true,
     "ultimo_login": {"em": "2026-10-27T09:20:21.004-03:00", "motivo": "partida", "resultado": "OK"},
     "janela": "08:00-18:30", "ativa": true, "ativa_por": "janela", "dormindo": false,
+    "webhook_assinatura": {"modo": "observa", "segredos_conhecidos": 1, "segredo_obtido_em": "2026-10-27T09:20:21-03:00",
+      "contagem": {"valida": 7, "valida_anterior": 0, "sem_headers": 0, "incompleta": 0, "prefixo": 0, "timestamp": 0, "sem_segredo": 0, "assinatura": 0}, "rotacoes": 1, "rotacoes_falhas": 0, "ultima": "valida",
+      "ultimos_headers": "X-Iflex-Signature,X-Iflex-Timestamp", "ultima_em": "2026-10-27T09:45:59-03:00"},
     "boot": "2026-10-27T09:20:20.512-03:00", "dia": "2026-10-27", "recarregadas": 0, "msgs_min": 12, "consultas_min": 40,
     "webhook_ips": {"177.71.196.212": 7},
     "latencia_post_p50_ms": 58, "latencia_post_max_ms": 140
@@ -87,6 +90,8 @@ O contrato da SPEC-AMBIENTES-v1 §10.1 com os quatro campos da agenda no `saude`
 
 `webhook_esperado` (v1.32, SPEC-ORDENS-v1.32 §1): a ponte espera webhook (o receptor, a URL do cadastro e a espera); `false` = só a consulta, sem alerta de atraso.
 
+`webhook_assinatura` (v1.37, a assinatura HMAC do webhook; `FLEXSCAN_WEBHOOK_ASSINATURA`): o modo (`desligada`, `observa`, `exige`), quantos secrets a ponte conhece (nunca os valores; o secret vem só da resposta do cadastro e fica na memória), quando o último foi obtido, a contagem por classe (`valida`, `valida_anterior`, `sem_headers`, `incompleta`, `prefixo`, `timestamp`, `sem_segredo`, `assinatura`), as rotações (e as que falharam), a última classe, só os **nomes** dos headers `X-Iflex-*` dela e quando. Desligada: as mesmas chaves, com zeros e null. `fonte.saude_url` e `fonte.saude_ultimo` (v1.37): só quando a fonte tem `/saude` configurado (`PRECOS_SAUDE_URL*`), o `host:porta/rota` e `{em, resultado}` da última leitura (`disponivel`, `indisponivel: ...`, `sem resposta`, `HTTP nnn`, `ilegivel`).
+
 ```json
 {
   "logado": true, "token_expira": "2026-10-27T19:20:21-03:00", "receptor": true,
@@ -96,6 +101,9 @@ O contrato da SPEC-AMBIENTES-v1 §10.1 com os quatro campos da agenda no `saude`
   "webhook_recadastrado_em": null, "webhook_faltas_seguidas": 0, "webhook_esperado": true,
   "ultimo_login": {"em": "2026-10-27T09:20:21.004-03:00", "motivo": "partida", "resultado": "OK"},
   "janela": "08:00-18:30", "ativa": true, "ativa_por": "janela", "dormindo": false,
+  "webhook_assinatura": {"modo": "observa", "segredos_conhecidos": 1, "segredo_obtido_em": "2026-10-27T09:20:21-03:00",
+    "contagem": {"valida": 7, "valida_anterior": 0, "sem_headers": 0, "incompleta": 0, "prefixo": 0, "timestamp": 0, "sem_segredo": 0, "assinatura": 0}, "rotacoes": 1, "rotacoes_falhas": 0, "ultima": "valida",
+    "ultimos_headers": "X-Iflex-Signature,X-Iflex-Timestamp", "ultima_em": "2026-10-27T09:45:59-03:00"},
   "simbolo": "WINZ26", "idade_preco_ms": 412,
   "fonte": {"degradada": false, "ruim_desde": null, "motivo": "", "janela": "09:00-14:30",
             "dia_de_pregao": true, "travado": false, "travado_desde": null, "travado_motivo": "",

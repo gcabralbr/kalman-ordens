@@ -98,8 +98,20 @@ func (r *Receptor) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		r.recusar(w, req, "tamanho")
 		return
 	}
+	// v1.37 (assinatura.go): a assinatura antes do parse, sobre o corpo bruto. No modo exige, a que não
+	// vale é descartada com 401 (a doc da Flexscan); no observa, passa com a classe no tráfego.
+	classe, headers, passa := r.ponte.ConferirAssinatura(req.Header, corpo)
+	if !passa {
+		r.mu.Lock()
+		r.recusas["assinatura"]++
+		r.mu.Unlock()
+		r.ponte.WebhookDescartado(classe, headers, origem(req))
+		w.Header().Set("Content-Length", "0")
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
 	// forma desconhecida: 200 assim mesmo (não provoca reenvio em laço); a ponte alerta e consulta
-	_ = r.ponte.ReceberWebhook(corpo, origem(req))
+	_ = r.ponte.receberWebhook(corpo, origem(req), textoAssinatura(classe, headers))
 	w.Header().Set("Content-Length", "0")
 	w.WriteHeader(http.StatusOK)
 }

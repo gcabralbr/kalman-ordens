@@ -52,6 +52,8 @@ var Catalogo = map[string]bool{
 	// v1.36 (SPEC-TECNICA-v1.36-CONTA-LIVRE): o cadastro do GQ que o sistema não atende (uma vez, §3.3)
 	// e a segunda entrada de um uid com uma operação aberta no REAL (defeito, uma vez por operação, §2)
 	"REAL_CADASTRO_INUTILIZAVEL": false, "UID_COM_OPERACAO_ABERTA": false,
+	// v1.37 (hmac-webhook): o webhook com a assinatura que não vale (um por dia e classe)
+	"FLEXSCAN_WEBHOOK_ASSINATURA": false,
 }
 
 // UmaVez (v1.36 §3.3): os alertas que se guardam pela chave até o Resolver, como um crítico, mas

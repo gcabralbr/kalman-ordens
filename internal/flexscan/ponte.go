@@ -74,11 +74,16 @@ type Config struct {
 	// v1.29: FLEXSCAN_WEBHOOK_FALTAS_N esperas seguidas sem webhook = FLEXSCAN_WEBHOOK_SEM_CHEGAR e a
 	// conferência na hora (0 = o padrão, 3)
 	FaltasWebhook int
+	// v1.37 (assinatura.go): FLEXSCAN_WEBHOOK_ASSINATURA, desligada | observa | exige
+	Assinatura string
 }
 
 func (c *Config) padroes() {
 	if c.FaltasWebhook <= 0 {
 		c.FaltasWebhook = 3
+	}
+	if c.Assinatura == "" {
+		c.Assinatura = AssinaturaDesligada
 	}
 	if c.Agenda == nil {
 		a := AgendaSempre
@@ -257,6 +262,9 @@ type Ponte struct {
 	diaWebhookOK string
 	confPor      string
 
+	// v1.37 (assinatura.go): os secrets dos nossos cadastros (só em memória) e os contadores
+	assin estadoAssinatura
+
 	entregues atomic.Int64
 	ctx       context.Context
 	cancelar  context.CancelFunc
@@ -392,7 +400,7 @@ func (p *Ponte) Saude() map[string]any {
 		"ordens_acompanhadas": len(p.ordens), "ordens_vivas": vivas, "ultimo_erro": p.ultimoErro, "receptor": p.cfg.Webhook,
 		"webhook_cadastrado": cad, "webhook_conferido_em": confEm, "webhook_recadastrado_em": recadEm, "ultimo_login": ultLogin,
 		"webhook_faltas_seguidas": p.whFaltas, "webhook_esperado": p.cfg.esperaWebhook(), "janela": p.cfg.Agenda.Texto(), "ativa": p.ativaPor != "", "ativa_por": nulo(p.ativaPor),
-		"dormindo": p.dormindo}
+		"dormindo": p.dormindo, "webhook_assinatura": p.saudeAssinaturaLocked()}
 }
 
 // ---------------------------------------------------------------- sessão (login e token)
@@ -1685,13 +1693,18 @@ func (p *Ponte) listarConta(ctx context.Context, conta string) ([]Estado, bool) 
 // ReceberWebhook: um corpo já validado pelo receptor (segredo certo). Volta erro se a forma é
 // desconhecida (o receptor responde 200 assim mesmo, SPEC §5.2 item 1).
 func (p *Ponte) ReceberWebhook(corpo []byte, origem string) error {
+	return p.receberWebhook(corpo, origem, "")
+}
+
+// receberWebhook: assinatura (v1.37) é o texto da conferência para o resumo do tráfego ("" = desligada).
+func (p *Ponte) receberWebhook(corpo []byte, origem, assinatura string) error {
 	p.mu.Lock()
 	p.webhooks++
 	p.ultWebhook = time.Now()
 	p.mu.Unlock()
 	p.ouv.Registrar(repo.EventoFIX{Direcao: "REC", MsgType: "FLX-WH", Texto: "origem " + origem, Bruta: mascararCorpo(string(corpo))})
 	es, err := LerWebhook(corpo)
-	p.registrarWebhook(es, err, origem)
+	p.registrarWebhook(es, err, origem, assinatura)
 	if err != nil {
 		p.ouv.Alertar("FLEXSCAN_WEBHOOK_INVALIDO", "FLEXSCAN_WEBHOOK_INVALIDO", "[flexscan] webhook com forma desconhecida: "+err.Error())
 		p.mu.Lock()
@@ -1844,13 +1857,36 @@ func codigoTexto(c int) string {
 // registrarWebhook (v1.21): a linha do tráfego de um webhook recebido (o receptor respondeu 200).
 // ip (v1.24, FX-7): de onde veio (o X-Real-IP do nginx), para ver se a Flexscan chama sempre do
 // mesmo endereço antes de pôr o filtro de IP.
-func (p *Ponte) registrarWebhook(es []Estado, err error, ip string) {
+// v1.37: com a assinatura ligada, o resumo termina com a conferência (a classe e só os nomes dos
+// headers X-Iflex-*).
+func (p *Ponte) registrarWebhook(es []Estado, err error, ip, assinatura string) {
 	if err != nil {
-		p.traf.webhook(ip, "", "", "forma desconhecida: "+err.Error())
+		p.traf.webhook(ip, "", "", "forma desconhecida: "+err.Error()+assinatura)
 		return
 	}
 	cl, id, resumo, nomes := resumoWebhook(es)
-	p.traf.webhook(ip, cl, id, resumo, nomes...)
+	p.traf.webhook(ip, cl, id, resumo+assinatura, nomes...)
+}
+
+// textoAssinatura: o fim do resumo do webhook ("" com a assinatura desligada).
+func textoAssinatura(classe, headers string) string {
+	if classe == "" {
+		return ""
+	}
+	if headers == "" {
+		headers = "nenhum"
+	}
+	return " [assinatura " + classe + "; X-Iflex: " + headers + "]"
+}
+
+// WebhookDescartado (v1.37, modo exige): a assinatura não vale; 401 e nada é lido do corpo. A
+// linha do tráfego diz a classe e os nomes dos headers, nunca os valores nem o corpo.
+func (p *Ponte) WebhookDescartado(classe, headers, ip string) {
+	l := LinhaTrafego{Tipo: TrafegoWebhook, Direcao: "REC", Resumo: resumoTrafego("descartado (401):" + textoAssinatura(classe, headers))}
+	if ip != "" {
+		l.IP = &ip
+	}
+	p.traf.anexar(l, http.StatusUnauthorized, -1, "", "")
 }
 
 // resumoWebhook: os retratos de um webhook (o clordid e o id quando é uma ordem só; com vários, os
