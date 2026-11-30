@@ -235,7 +235,8 @@ duas fontes gera o mesmo ExecID, e o `registrarRecebida` do motor descarta o seg
    parcial ou cancelada pelo webhook também só dispara a consulta imediata, e vale a consulta (também
    com o nosso DELETE em curso). Custo: o fill/cancel da stop chega ao motor ~0,3–0,4 s depois do
    webhook (a 234905 de 27/11: o ZERADA 2 ms depois do webhook; a consulta do PUT do dia, 327 ms).
-   A edição (`Editada`) e o aceite continuam pelo webhook. Com 0, como antes.
+   A edição (`Editada`) e o aceite continuam pelo webhook. Com 0, como antes. O REAL herda a chave,
+   salvo `REAL_FLEXSCAN_CONFIRMAR_STOP` (a 1ª etapa da instalação: `=0`, só no SIMULADOR).
 7. Resposta **200 depois de validar e enfileirar** (antes do motor); fila cheia → 503.
 
 ### 5.3 Log

@@ -188,6 +188,17 @@ func TestVisaoAssinaturaDoWebhook(t *testing.T) {
 	if v := real.VisaoCorretora(crs[0]).Texto("FLEXSCAN_WEBHOOK_ASSINATURA", ""); v != "" {
 		t.Fatalf("BTG sem a chave própria: %q", v)
 	}
+	// FLEXSCAN_CONFIRMAR_STOP (v1.37): o REAL herda, salvo a REAL_ (a 1ª etapa: REAL_...=0)
+	if !real.VisaoCorretora(crs[0]).Bool("FLEXSCAN_CONFIRMAR_STOP", true) || !sim.Bool("FLEXSCAN_CONFIRMAR_STOP", true) {
+		t.Fatal("CONFIRMAR_STOP sem chave: o padrão nos dois")
+	}
+	base["REAL_FLEXSCAN_CONFIRMAR_STOP"] = "0"
+	c = Novo(base)
+	sim, _ = c.Visao(a, dominio.AmbienteSimulador)
+	real, _ = c.Visao(a, dominio.AmbienteReal)
+	if real.VisaoCorretora(crs[0]).Bool("FLEXSCAN_CONFIRMAR_STOP", true) || !sim.Bool("FLEXSCAN_CONFIRMAR_STOP", true) {
+		t.Fatal("REAL_FLEXSCAN_CONFIRMAR_STOP=0: desligada só no REAL")
+	}
 	base["REAL_FLEXSCAN_BTG_WEBHOOK_ASSINATURA"] = "exige"
 	c = Novo(base)
 	real, _ = c.Visao(a, dominio.AmbienteReal)
