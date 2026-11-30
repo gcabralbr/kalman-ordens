@@ -57,6 +57,18 @@ func entregar(f *falso.Falso, rec *Receptor, corpo []byte) int {
 	return w.Code
 }
 
+func alertasAssinatura(ouv *ouvinteTeste) []string {
+	ouv.mu.Lock()
+	defer ouv.mu.Unlock()
+	var r []string
+	for _, a := range ouv.alertas {
+		if strings.HasPrefix(a, "FLEXSCAN_WEBHOOK_ASSINATURA ") {
+			r = append(r, a)
+		}
+	}
+	return r
+}
+
 func blocoAssinatura(p *Ponte) map[string]any {
 	return p.Saude()["webhook_assinatura"].(map[string]any)
 }
@@ -66,8 +78,9 @@ func contagemAssinatura(p *Ponte) map[string]int64 {
 }
 
 // Aprovada em 26/11: o restart com o cadastro presente rotaciona o secret no mesmo id (sem cadastro
-// duplicado); em observa, todo webhook passa, com a classe no tráfego e no contador; um AVISO por dia
-// e classe; só os nomes dos X-Iflex-*; o secret nunca aparece (tráfego, eventos, alertas, /saude, log).
+// duplicado); em observa, todo webhook passa, com a classe no tráfego e no contador; um WARN no
+// journal por dia e classe e nada no Telegram (30/11); só os nomes dos X-Iflex-*; o secret nunca
+// aparece (tráfego, eventos, alertas, /saude, log).
 func TestAssinaturaObservaRotacaoNoRestart(t *testing.T) {
 	var log bytes.Buffer
 	antigo := slog.Default()
@@ -105,20 +118,14 @@ func TestAssinaturaObservaRotacaoNoRestart(t *testing.T) {
 	if p.Saude()["webhooks_recebidos"] != int64(len(casos)) {
 		t.Fatalf("em observa, todos entram: %v", p.Saude()["webhooks_recebidos"])
 	}
-	// um AVISO por classe no dia (o segundo sem_headers não repete); nenhum para a válida
-	ouv.mu.Lock()
-	var avisos []string
-	for _, a := range ouv.alertas {
-		if strings.HasPrefix(a, "FLEXSCAN_WEBHOOK_ASSINATURA ") {
-			avisos = append(avisos, a)
-		}
+	// observa: nada no Telegram; no journal, um WARN por classe no dia (o segundo sem_headers não
+	// repete), nenhum para a válida
+	if a := alertasAssinatura(ouv); len(a) != 0 {
+		t.Fatalf("observa no Telegram: %v", a)
 	}
-	ouv.mu.Unlock()
-	if len(avisos) != 5 || !strings.Contains(avisos[0], "headers X-Iflex: nenhum") || !strings.Contains(avisos[0], "aceito (modo observa)") {
-		t.Fatalf("avisos: %v", avisos)
-	}
-	if !strings.Contains(avisos[1], "headers X-Iflex: X-Iflex-Signature,X-Iflex-Timestamp,X-Iflex-Webhook-Id") {
-		t.Fatalf("só os nomes dos headers: %v", avisos[1])
+	if n := strings.Count(log.String(), "primeiro do dia nesta classe"); n != 5 ||
+		!strings.Contains(log.String(), "headers=nenhum") || !strings.Contains(log.String(), "headers=X-Iflex-Signature,X-Iflex-Timestamp,X-Iflex-Webhook-Id") {
+		t.Fatalf("journal: %d WARN(s)\n%s", n, log.String())
 	}
 
 	// o webhook já em voo com o secret de antes da rotação do restart: a ponte nunca o conheceu
@@ -169,9 +176,10 @@ func TestAssinaturaObservaRotacaoNoRestart(t *testing.T) {
 }
 
 // exige: o recadastro (cadastro ausente) guarda o secret da resposta do POST, sem rotação; a válida
-// passa; a que não vale é descartada com 401, sem ser lida, com a linha no tráfego e a recusa contada.
+// passa; a que não vale é descartada com 401, sem ser lida, com a linha no tráfego e a recusa contada;
+// no Telegram, a recusa no máximo uma vez por hora, com as recusas desde o aviso anterior (30/11).
 func TestAssinaturaExige(t *testing.T) {
-	f, p, rec, ouv, _ := montarAssinatura(t, AssinaturaExige, nil)
+	f, p, rec, ouv, rel := montarAssinatura(t, AssinaturaExige, nil)
 	if f.Rotacoes() != 0 || len(f.Webhooks()) != 1 || blocoAssinatura(p)["segredos_conhecidos"] != 1 {
 		t.Fatalf("o recadastro: %d rotação(ões), %d cadastro(s), %v", f.Rotacoes(), len(f.Webhooks()), blocoAssinatura(p))
 	}
@@ -201,12 +209,26 @@ func TestAssinaturaExige(t *testing.T) {
 	if n != 3 {
 		t.Fatalf("linhas de descarte: %d", n)
 	}
-	ouv.mu.Lock()
-	defer ouv.mu.Unlock()
-	for _, a := range ouv.alertas {
-		if strings.HasPrefix(a, "FLEXSCAN_WEBHOOK_ASSINATURA ") && !strings.Contains(a, "descartado com 401") {
-			t.Fatalf("o aviso em exige: %s", a)
-		}
+	if a := alertasAssinatura(ouv); len(a) != 1 || !strings.Contains(a[0], "descartado com 401") || !strings.Contains(a[0], "1 recusa(s) desde o aviso anterior") {
+		t.Fatalf("exige, as 3 recusas na mesma hora: %v", a)
+	}
+	// 59 min depois, ainda não; com 1 h, o segundo aviso conta as recusas desde o primeiro
+	rel.Avancar(59 * time.Minute)
+	f.AssinarWebhooks("errada")
+	entregar(f, rec, corpo)
+	if a := alertasAssinatura(ouv); len(a) != 1 {
+		t.Fatalf("exige, antes de 1 h: %v", a)
+	}
+	rel.Avancar(time.Minute)
+	entregar(f, rec, corpo)
+	if a := alertasAssinatura(ouv); len(a) != 2 || !strings.Contains(a[1], "4 recusa(s) desde o aviso anterior") {
+		t.Fatalf("exige, com 1 h: %v", a)
+	}
+	// a válida não avisa nem conta
+	f.AssinarWebhooks("sim")
+	rel.Avancar(2 * time.Hour)
+	if st := entregar(f, rec, corpo); st != http.StatusOK || len(alertasAssinatura(ouv)) != 2 {
+		t.Fatalf("exige, a válida depois: %d %v", st, alertasAssinatura(ouv))
 	}
 }
 

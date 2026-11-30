@@ -27,6 +27,10 @@ import (
 //   - desligada (o padrão): como antes — o secret não é guardado, nada é conferido nem rotacionado;
 //   - observa: guarda e rotaciona o secret, confere e conta cada webhook, mas aceita todos (200);
 //   - exige: só a assinatura válida passa; a inválida é descartada com 401 (a consulta cobre).
+//
+// Os avisos (George, 30/11): no journal, um WARN por dia e classe, nos dois modos; no Telegram
+// (FLEXSCAN_WEBHOOK_ASSINATURA, não crítico), só a recusa do exige, no máximo um por AvisoRecusaCada,
+// com as recusas contadas desde o anterior. Em observa, nada vai ao Telegram.
 
 const (
 	AssinaturaDesligada = "desligada"
@@ -54,6 +58,9 @@ const ToleranciaAssinatura = 5 * time.Minute
 
 // AnteriorValePor: o secret de antes de uma rotação ainda é aceito (o webhook já em voo).
 const AnteriorValePor = 2 * time.Minute
+
+// AvisoRecusaCada: o intervalo mínimo entre dois avisos de recusa no Telegram (modo exige).
+const AvisoRecusaCada = time.Hour
 
 // ModoAssinatura lê FLEXSCAN_WEBHOOK_ASSINATURA (vazio = desligada).
 func ModoAssinatura(v string) (string, error) {
@@ -92,7 +99,9 @@ type estadoAssinatura struct {
 	ultima     string
 	ultHeaders string
 	ultEm      time.Time
-	avisado    map[string]string // classe → o dia do AVISO (um por dia e classe)
+	avisado    map[string]string // classe → o dia do WARN no journal (um por dia e classe)
+	avisoRecEm time.Time         // o último aviso de recusa no Telegram (exige)
+	recusasAv  int64             // as recusas desde o último aviso no Telegram (com a que avisa)
 }
 
 func (p *Ponte) assinaturaLigada() bool { return p.cfg.Assinatura != AssinaturaDesligada }
@@ -162,27 +171,38 @@ func (p *Ponte) ConferirAssinatura(h http.Header, corpo []byte) (classe, headers
 	a.contagem[classe]++
 	a.ultima, a.ultHeaders, a.ultEm = classe, headers, agora
 	passa = p.cfg.Assinatura == AssinaturaObserva || classe == assValida || classe == assValidaAnterior
-	avisar := false
+	journal, telegram, recusas := false, false, int64(0)
 	if classe != assValida && classe != assValidaAnterior {
 		if a.avisado == nil {
 			a.avisado = map[string]string{}
 		}
 		if dia := diaDe(agora); a.avisado[classe] != dia {
-			a.avisado[classe], avisar = dia, true
+			a.avisado[classe], journal = dia, true
+		}
+	}
+	if !passa {
+		a.recusasAv++
+		if a.avisoRecEm.IsZero() || !agora.Before(a.avisoRecEm.Add(AvisoRecusaCada)) {
+			telegram, recusas = true, a.recusasAv
+			a.avisoRecEm, a.recusasAv = agora, 0
 		}
 	}
 	p.mu.Unlock()
-	if avisar {
+	nomes := headers
+	if nomes == "" {
+		nomes = "nenhum"
+	}
+	if journal {
 		efeito := "aceito (modo observa)"
 		if !passa {
 			efeito = "descartado com 401 (modo exige; a consulta cobre)"
 		}
-		if headers == "" {
-			headers = "nenhum"
-		}
-		slog.Warn("flexscan: webhook com assinatura não válida", "classe", classe, "headers", headers, "modo", p.cfg.Assinatura)
-		p.ouv.Alertar("FLEXSCAN_WEBHOOK_ASSINATURA", "", fmt.Sprintf("[flexscan] webhook com assinatura %s (headers X-Iflex: %s): %s; primeiro do dia nesta classe",
-			textoClasse(classe), headers, efeito))
+		slog.Warn("flexscan: webhook com assinatura não válida, primeiro do dia nesta classe", "classe", classe,
+			"headers", nomes, "modo", p.cfg.Assinatura, "efeito", efeito)
+	}
+	if telegram {
+		p.ouv.Alertar("FLEXSCAN_WEBHOOK_ASSINATURA", "", fmt.Sprintf("[flexscan] webhook com assinatura %s (headers X-Iflex: %s): descartado com 401 (modo exige; a consulta cobre); %d recusa(s) desde o aviso anterior; o próximo aviso, no mínimo em 1 h",
+			textoClasse(classe), nomes, recusas))
 	}
 	return classe, headers, passa
 }
