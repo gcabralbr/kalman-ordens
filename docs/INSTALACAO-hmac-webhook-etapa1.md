@@ -219,4 +219,15 @@ Também é um login REAL da Flexscan (o aviso do §3 vale).
 
 ## 9. Resultado
 
-(a preencher)
+**Instalada em 30/11 às 15:05:55** pelo George (U1–U4), conferida por ele. U5/U6 não foram precisos.
+
+- `versao` `c73fcccd543f`; `NRestarts=0`; logins da Flexscan OK (o do REAL foi o 2º do dia, depois do de
+  14:06 da v1.36.6, sem bloqueio); conferência do webhook nos dois ambientes; conciliações 0/0.
+- **§4.1:** SIMULADOR `observa`, `segredos_conhecidos` 1, `rotacoes` 1, `rotacoes_falhas` 0; BTG
+  `desligada`, 0, 0.
+- **§4.2:** os três zeros (nenhum secret no journal, no tráfego nem no /saude).
+- **§4.4:** o REAL igual (35 `REAL_REVOGADO`, como decidido).
+- **§4.3 pendente:** nenhum webhook do SIMULADOR até agora (`contagem` toda 0, `ultima` null). A API da
+  Flexscan não tem um endpoint de teste do notifier; o primeiro webhook vem da boleta do SIMULADOR em
+  01/12 a partir das 09:00 (5725, `S-1117150`), ou de um teste disparado pela própria Flexscan.
+- Volta guardada: `/opt/kalman-ordens/kalman-ordens.a3d0f462db48` e o `service.env.antes-hmac-etapa1`.
