@@ -1,4 +1,4 @@
-cenario 146 Flexscan REAL sem webhook: a saída pedida com a stop já executada na B3 e a consulta ainda sem o fill — a saída do gestor (a reserva R5, 4 s depois do toque) e o stop furado; nenhuma venda a mais
+cenario 146 Flexscan REAL sem webhook: a saída pedida com a stop já executada na B3 e a consulta ainda sem o fill — a saída do gestor (a reserva R5, 4 s depois do toque) e o stop furado (o 400 e o 403 "Finalizado"); nenhuma venda a mais
 hora 2026-11-25 10:03:00
 # Pergunta do George (25/11, a R5 em 4 s com a consulta de 5 s; ops 234865/234866). Variante do 98:
 # o DELETE recusado com 400 "Finalizado" e o GET logo depois ainda sem o fill; sem webhook, o fill só
@@ -58,6 +58,29 @@ avanca 6s
 evento SAIDA_EXECUTADA operacao_id=14602 qtd=1 preco=129410
 evento ZERADA operacao_id=14602
 conta_eventos SAIDA_EXECUTADA operacao_id=14602 = 1
+saude posicao=0 divergente=false
+avanca 6s
+flx_nada
+nada
+
+# --- c) v1.36.6 (30/11, a 234957): como o b), com a recusa de verdade da BTG REAL e do simulador,
+# 403 "Finalizado" (não o 400). Antes, o 403 não dava o 39=2 e o furado mandava o POST KM-S (-1)
+avanca 1m
+preco bid=130000 ask=130005 preco=130000
+executa COMPRADO_FLX OP=14603
+preco bid=129395 ask=129400 preco=129400
+flx_falha 403 texto="order cannot be canceled because it is in the state: Finalizado"
+avanca 5100ms
+alerta STOP_FURADO
+flx_recebe DELETE id=$FP
+avanca 1s
+flx_nada
+sem_alerta FLEXSCAN_PERMISSAO
+flx_executa $FP preco=129410
+avanca 6s
+evento SAIDA_EXECUTADA operacao_id=14603 qtd=1 preco=129410
+evento ZERADA operacao_id=14603
+conta_eventos SAIDA_EXECUTADA operacao_id=14603 = 1
 saude posicao=0 divergente=false
 avanca 6s
 flx_nada

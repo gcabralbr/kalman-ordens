@@ -1100,11 +1100,12 @@ func (p *Ponte) executarPedido(ctx context.Context, o *ordemP, pd *pendencia) {
 	}
 }
 
-// finalizadaNoTexto (v1.21.1): o 400 de ordem já executada. Simulador, 28/10: "order cannot be
-// canceled because it is in the state: Finalizado" (o estado em português).
+// finalizadaNoTexto (v1.21.1): a recusa de ordem já executada: "order cannot be canceled because it
+// is in the state: Finalizado" (o estado em português). v1.36.6: a BTG REAL (234957, 30/11) e o
+// simulador (234339, 28/10) respondem 403, não o 400 da documentação; os dois valem.
 func finalizadaNoTexto(r Resposta) bool {
 	t := strings.ToLower(r.TextoErro())
-	return r.Status == http.StatusBadRequest && (strings.Contains(t, "finalizad") || strings.Contains(t, "executad") ||
+	return (r.Status == http.StatusBadRequest || r.Status == http.StatusForbidden) && (strings.Contains(t, "finalizad") || strings.Contains(t, "executad") ||
 		strings.Contains(t, "filled") || strings.Contains(t, "finished"))
 }
 
