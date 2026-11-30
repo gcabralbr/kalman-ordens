@@ -4,8 +4,10 @@ Preparado em 30/11. **Data a combinar, depois das 14:30.** O George lê antes de
 `sudo` são do George e estão numerados de **U1** a **U6**; a lista está no §8.
 
 - **Branch:** `hmac-webhook` (worktree `../kalman-ordens-hmac`), a partir da v1.36.5 (`f1da7d2`), com o `main` da v1.36.6 (instalada em 30/11) trazido em `a721a3c`.
-- **Binário:** `<COMMIT>` e sha256 `<SHA256>` (`dist/kalman-ordens` da worktree, `scripts/build.sh`).
-  **Os dois ficam em branco até a suíte do §0.2 passar.**
+- **Binário:** `c73fcccd543f` e sha256 `cf17abacd6b945dc4cf8ba2093e68a91e90717fa2c06dd53b73a4b2673ae81a8` (`dist/kalman-ordens` da worktree, `scripts/build.sh`).
+  Suíte completa em `c73fccc`: **FIM rc=0**, 30/11 14:09:50–14:28:50, nenhum FAIL
+  (`var/suite-hmac-20261130-agora.log`, com `nice -n 19`; o George liberou depois da zeragem). Um commit
+  deste roteiro depois dela só muda docs; o binário continua `c73fcccd543f`.
 - **Pré-requisito:** a suíte completa (`-race`, memória e MariaDB) com `FIM rc=0` no commit final. Ela
   roda fora de 08:30–14:30 e entra no §0.2 antes da data.
 - **Quando:** depois da zeragem (14:30), com o REAL sem posição e o Kalman sem abrir entradas. É um
@@ -50,7 +52,7 @@ setsid nohup bash -c 'cd /home/gammaquant/kalman-ordens-hmac && scripts/teste-co
 # depois do FIM rc=0:
 scripts/build.sh && sha256sum dist/kalman-ordens && dist/kalman-ordens versao
 ```
-O resultado (log, `<COMMIT>` e `<SHA256>`) entra no topo deste roteiro, e vai ao George antes da data.
+O resultado (log, commit e sha256) entra no topo deste roteiro, e vai ao George antes da data.
 
 ### 0.3 A volta
 
@@ -62,8 +64,8 @@ com restart (§7). Sem banco. A rotação do secret do SIMULADOR não precisa vo
 
 ```bash
 date; /opt/kalman-ordens/kalman-ordens versao               # a3d0f462db48 (a v1.36.6)
-sha256sum /home/gammaquant/kalman-ordens-hmac/dist/kalman-ordens   # <SHA256>
-/home/gammaquant/kalman-ordens-hmac/dist/kalman-ordens versao        # <COMMIT>
+sha256sum /home/gammaquant/kalman-ordens-hmac/dist/kalman-ordens   # cf17abacd6b945dc4cf8ba2093e68a91e90717fa2c06dd53b73a4b2673ae81a8
+/home/gammaquant/kalman-ordens-hmac/dist/kalman-ordens versao        # c73fcccd543f
 curl -s 127.0.0.1:9092/saude | jq -c '{versao, ambientes_permitidos, criticos: .alertas_criticos,
   pos: [.ambientes[] | .posicao], div: [.ambientes[] | .divergente], vivas: [.ambientes[] | .ordens_vivas]}'
 #   posições 0; divergente false; criticos {}; vivas null
@@ -103,7 +105,7 @@ sudo stat -c '%a %U:%G' /etc/kalman-ordens/service.env.antes-hmac-etapa1 /etc/ka
 **U4**: o binário e o restart.
 ```bash
 sudo install -o root -g root -m 755 /home/gammaquant/kalman-ordens-hmac/dist/kalman-ordens /opt/kalman-ordens/kalman-ordens
-/opt/kalman-ordens/kalman-ordens versao                      # <COMMIT>
+/opt/kalman-ordens/kalman-ordens versao                      # c73fcccd543f
 sudo systemctl restart kalman-ordens
 ```
 
@@ -112,11 +114,11 @@ Sem sudo, ~20 s depois:
 sleep 20; systemctl is-active kalman-ordens                  # active
 systemctl show kalman-ordens -p NRestarts | cat              # NRestarts=0
 journalctl -u kalman-ordens --since '-1min' --no-pager | grep -E 'subindo|no ar|migra|flexscan: login|login recusado|concilia|webhook|AVISO|DIVERGENTE|PARADA|ERROR' | cut -c1-220
-#   "subindo" e "no ar" com <COMMIT>; "migrações: nenhuma pendente"; os logins de partida OK
+#   "subindo" e "no ar" com c73fcccd543f; "migrações: nenhuma pendente"; os logins de partida OK
 #   (flx_gammaquant e btg_gammaquant); as conciliações com 0 divergência e posição 0; nenhum AVISO
 #   da fonte (a "fonte de preço não respondeu na partida"); nenhum DIVERGENTE, PARADA ou ERROR
 curl -s 127.0.0.1:9092/saude | jq -c '{versao, criticos: .alertas_criticos, pos: [.ambientes[] | .posicao]}'
-#   versao <COMMIT>, criticos {}, posições 0
+#   versao c73fcccd543f, criticos {}, posições 0
 ```
 **No Telegram:** só as `CONCILIACAO` da partida e o aviso do vigia. Nenhum CRITICO. Pode vir um
 `FLEXSCAN_WEBHOOK_AUSENTE` "recadastrado", se a Flexscan tiver limpado o cadastro (como no E6 de 26/11).
@@ -178,7 +180,7 @@ curl -s 127.0.0.1:9092/saude | jq -c '{fonte: (.fonte | {saude_url, saude_ultimo
 
 ## 5. Depois (eu)
 
-- o `instalado-migracoes.sh <COMMIT>` (sem migração nova);
+- o `instalado-migracoes.sh c73fcccd543f` (sem migração nova);
 - o ESTADO e a memória;
 - **sem merge no `main`**: a branch continua até a 2ª etapa (o REAL), que é decisão do George depois dos
   testes do notifier e de alguns pregões em `observa`. Na 2ª etapa: `REAL_FLEXSCAN_BTG_WEBHOOK_ASSINATURA`,
