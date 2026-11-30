@@ -24,9 +24,15 @@ atraso foi só no registro.
 As horas da corretora: no PnT, o 52 da mensagem dele (a hora do PnT, não a da B3); na Flexscan, o
 sendingTime da ordem na consulta. O escorregamento é em pontos, positivo = pior que o pedido: na
 entrada contra o limite pedido, na saída pela stop contra o gatilho, na saída pedida pelo Kalman contra o limite da
-primeira S (antes da ampliação do limite).
+primeira S (antes da ampliação do limite). Na saída por replace da 1014 (PnT, SAIDA_POR_REPLACE), contra o bid
+(venda) ou o ask (compra) do momento do primeiro replace, que o motor usou no limite (limite + COLAR_SAIDA × degrau,
+--colar): o gatilho do replace fica SAIDA_REPLACE_ALEM_PTS além do mercado só para disparar na hora, e medir contra
+ele mostrava essa distância como perda (27/11). O escorregamento contra o gatilho fica na coluna
+x_escorregamento_gatilho.
 """
 import argparse, csv, datetime as dt, json, os, sys, urllib.request
+
+COLAR = 50  # COLAR_SAIDA_PTS da instância (--colar)
 
 BASE = "http://127.0.0.1:9092"
 TZ = dt.timezone(dt.timedelta(hours=-3))
@@ -265,13 +271,22 @@ def analisar(op, jsondir):
         dsp = primeiro(msgs, lambda m: m.dir == "REC" and m.ex == "I" and (m.tag("17") or "").startswith("PendFin"),
                        r["e_exec_vista"]) if sa else None
         r["x_disparo"] = dsp.h52() if dsp and dsp.em <= sa.em else None
-    if sa and sa.clordid.startswith("KM-P-") and r["x_stop"]:
+    rep = next((e.get("dados") or {} for e in h.get("eventos") or [] if e.get("tipo") == "SAIDA_POR_REPLACE"), None)
+    lado_x = sa.tag("54") if sa else None
+    r["x_ref_mercado"] = r["x_escorregamento_gatilho"] = None
+    if sa and sa.clordid.startswith("KM-P-") and rep and rep.get("preco_limite") is not None:
+        # a saída por replace: o bid/ask do momento do replace (o limite é bid − COLAR × k / ask + COLAR × k)
+        k = int(rep.get("degrau") or 1)
+        r["x_ref_mercado"] = rep["preco_limite"] + COLAR * k if lado_x == "2" else rep["preco_limite"] - COLAR * k
+        base, r["x_base"] = r["x_ref_mercado"], ("bid" if lado_x == "2" else "ask")
+        r["x_escorregamento_gatilho"] = escorrega(lado_x, r["x_stop"], r["x_preco_exec"])
+    elif sa and sa.clordid.startswith("KM-P-") and r["x_stop"]:
         base, r["x_base"] = r["x_stop"], "stop"
     elif r["x_limite_pedido"] is not None:
         base, r["x_base"] = r["x_limite_pedido"], "limite_pedido"
     else:
         base, r["x_base"] = r["x_limite"], ("limite" if r["x_limite"] is not None else "")
-    r["x_escorregamento"] = escorrega(sa.tag("54") if sa else None, base, r["x_preco_exec"])
+    r["x_escorregamento"] = escorrega(lado_x, base, r["x_preco_exec"])
     return r
 
 
@@ -312,6 +327,7 @@ COLS_LADO = [
     ("x_replaces", "v"), ("x_pedido_ate_exec_ms", ("x_pedido", "x_exec_vista")), ("x_disparo", "h"),
     ("x_exec_corretora", "h"), ("x_exec_vista", "h"), ("x_vista_menos_corretora_ms", ("x_exec_corretora", "x_exec_vista")),
     ("x_stop", "v"), ("x_limite", "v"), ("x_limite_pedido", "v"), ("x_preco_exec", "v"), ("x_escorregamento", "v"), ("x_escorregamento_base", "x_base"),
+    ("x_ref_mercado", "v"), ("x_escorregamento_gatilho", "v"),
     ("pnl_pts", "v"),
 ]
 
@@ -391,6 +407,7 @@ def linhas_ajustes(a, b):
 
 
 def main():
+    global COLAR
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--dia", help="AAAA-MM-DD: todos os sinais do dia dos --uids")
@@ -398,7 +415,9 @@ def main():
     ap.add_argument("--uids", default="1450,5725", help="com --dia (padrão 1450,5725)")
     ap.add_argument("--saida", default="var/latencia-2311")
     ap.add_argument("--json", help="lê de cópias gravadas (teste), não do serviço")
+    ap.add_argument("--colar", type=int, default=COLAR, help="COLAR_SAIDA_PTS da instância (padrão 50)")
     a = ap.parse_args()
+    COLAR = a.colar
 
     if a.ops:
         p = [int(x) or None for x in a.ops.split(",")]
