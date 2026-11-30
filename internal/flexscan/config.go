@@ -23,6 +23,7 @@ func ConfigDe(c config.Config) Config {
 		Consulta:      c.Segundos("FLEXSCAN_CONSULTA_S", 5),
 		AtrasoWebhook: c.Segundos("FLEXSCAN_WEBHOOK_ATRASO_S", 10),
 		ConfirmarFill: c.Bool("FLEXSCAN_CONFIRMAR_FILL", true),
+		ConfirmarStop: c.Bool("FLEXSCAN_CONFIRMAR_STOP", true),
 		Webhook:       c.Texto("FLEXSCAN_WEBHOOK_ENDERECO", "") != "",
 		RenovarAntes:  time.Duration(c.Inteiro("FLEXSCAN_RENOVAR_ANTES_MIN", 30)) * time.Minute,
 		VidaToken:     time.Duration(c.Inteiro("FLEXSCAN_TOKEN_VIDA_H", 9)) * time.Hour,

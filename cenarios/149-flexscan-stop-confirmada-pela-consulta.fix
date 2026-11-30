@@ -1,0 +1,57 @@
+cenario 149 Flexscan: a stop executada ou cancelada pelo webhook só vale depois da consulta (v1.37, FLEXSCAN_CONFIRMAR_STOP=1, pedido da .51 de 26/11) — o forjado (executada, cancelada) não muda nada; a execução de verdade sai pela consulta; o DELETE nosso, idem
+hora 2026-11-27 10:00:00
+# SPEC-FLEXSCAN-v1 §5.2 item 6. Antes, o webhook da stop executada ou cancelada era aplicado direto:
+# um retrato forjado (com o segredo do caminho) zerava a posição no motor com a stop viva na B3.
+config FLEXSCAN_URL=falso
+config LIMITE_INTERVALO_ENTRADAS_S=0
+config LIMITE_ENTRADAS_MIN=10
+usuario 8 hml {"Robo":{"CORSeqId":88,"CCONroConta":"S-1117150"}}
+habilita 8 conectores=flexscan
+
+executa INICIO
+executa COMPRADO_FLX OP=2911
+
+# o forjado "Executada" da stop, coerente (a conta, o usuário e o símbolo certos): a consulta vê a
+# stop viva e nada muda
+flx_webhook_corpo [{"ClOrdID":"$FP","Name":"KM-P-2911-1","OrdStatus":"5","ExecutedQtty":1,"TargetQtty":1,"AvgPrice":129410,"UserName":"flx_roteiro","StrategyCode":"sorder","Text":"Executada","Legs":[{"ILegAllocAccount":"S-1117150","LegSymbol":"WINZ26","LegSide":"2","LegOrdType":"4","LegQuantity":1,"LegExecQty":1,"LegLastPx":129410,"LegLastQty":1}]}]
+avanca 1s
+sem_evento SAIDA_EXECUTADA operacao_id=2911
+sem_evento ZERADA operacao_id=2911
+saude posicao=1 divergente=false
+flx_ordem $FP status=0
+
+# o forjado "Cancelada" (OrdStatus 7): a consulta vê a stop viva; nenhuma stop nova, nenhum alerta
+flx_webhook_corpo [{"ClOrdID":"$FP","Name":"KM-P-2911-1","OrdStatus":"7","ExecutedQtty":0,"TargetQtty":1,"AvgPrice":0,"UserName":"flx_roteiro","StrategyCode":"sorder","Text":"Cancelada","Legs":[{"ILegAllocAccount":"S-1117150","LegSymbol":"WINZ26","LegSide":"2","LegOrdType":"4","LegQuantity":1,"LegExecQty":0,"LegLastPx":0,"LegLastQty":0}]}]
+avanca 1s
+sem_alerta SEM_PROTECAO
+sem_alerta PROTECAO_RECRIADA
+sem_alerta FLEXSCAN_ESTADO_INESPERADO
+saude posicao=1 divergente=false
+flx_ordem $FP status=0
+flx_nada
+
+# a execução de verdade: o webhook dispara a consulta, e o fill é o dela
+preco bid=129400 ask=129405 preco=129400
+flx_executa $FP preco=129410
+flx_webhook $FP
+evento SAIDA_EXECUTADA operacao_id=2911 qtd=1 preco=129410 origem=STOP_SERVIDOR
+evento ZERADA operacao_id=2911 origem=STOP_SERVIDOR
+saude posicao=0 divergente=false
+avanca 6s
+flx_nada
+
+# o nosso DELETE (sinal oposto): o webhook Cancelada também espera a consulta; depois, a saída
+avanca 2m
+preco bid=130000 ask=130005 preco=130000
+executa COMPRADO_FLX OP=2912
+saida 2912 V SINAL_OPOSTO uid=8
+resposta aceito=true
+flx_recebe DELETE id=$FP
+flx_webhook $FP
+flx_recebe POST name=KM-S-2912-1 ordType=2 id=>FS
+flx_executa $FS preco=129995
+flx_webhook $FS
+evento ZERADA operacao_id=2912
+saude posicao=0 divergente=false
+avanca 6s
+flx_nada

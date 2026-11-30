@@ -49,6 +49,7 @@ type Config struct {
 	AtrasoWebhook       time.Duration // FLEXSCAN_WEBHOOK_ATRASO_S (sem uso desde a v1.22: EsperaWebhook)
 	EsperaWebhook       time.Duration // v1.22: FLEXSCAN_WEBHOOK_ESPERA_S, o webhook de uma ordem depois da ação ou da mudança (0 = não espera)
 	ConfirmarFill       bool          // FLEXSCAN_CONFIRMAR_FILL
+	ConfirmarStop       bool          // FLEXSCAN_CONFIRMAR_STOP (v1.37, pedido da .51 de 26/11)
 	Webhook             bool          // o receptor está ligado (sem ele, só consulta e nada de alerta de atraso)
 	RenovarAntes        time.Duration // FLEXSCAN_RENOVAR_ANTES_MIN
 	VidaToken           time.Duration // FLEXSCAN_TOKEN_VIDA_H (token sem exp)
@@ -1209,6 +1210,14 @@ func (p *Ponte) fundirLocked(o *ordemP, e Estado, origem string) ([]pnt.Mensagem
 	if o.fase == FaseDesconhecida && e.Fonte == "consulta" {
 		// aprendida agora (restart): o estado entregue é o que o motor já tem; parte daqui
 		o.preco, o.stop = e.Preco, e.Stop
+	}
+	// 0. a stop (ordType 4) executada ou cancelada pelo webhook (v1.37, pedido da .51 de 26/11): o
+	// webhook só dispara a consulta imediata, e vale a consulta, como no fill da limitada (item 1).
+	// Vale também com o nosso DELETE em curso; a edição (Editada) e o aceite seguem pelo webhook.
+	if e.Fonte == "webhook" && p.cfg.ConfirmarStop && o.tipo == "4" && !o.fase.Terminal() &&
+		(e.Exec > o.exec || e.Fase == FaseExecutada || e.Fase == FaseCancelada) {
+		p.consultaDoWebhookLocked(o, "confirma")
+		return nil, nil
 	}
 	espontanea := false
 	// 1. executado só sobe

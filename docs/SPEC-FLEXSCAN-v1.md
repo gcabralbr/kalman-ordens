@@ -230,7 +230,12 @@ duas fontes gera o mesmo ExecID, e o `registrarRecebida` do motor descarta o seg
    o fill aplicado é o da consulta que o webhook dispara (+~0,3 s até a proteção), porque o
    webhook não tem autenticação além do segredo. Com o filtro de IP no nginx ligado, passa a 0
    (aplica o retrato direto; a consulta segue em paralelo e uma diferença vira `DIVERGENTE`).
-   Stop executado não gera ordem nova: aplica direto nos dois modos.
+   Stop executado não gera ordem nova: aplica direto nos dois modos. **Desde a v1.37 (hmac-webhook,
+   pedido da .51 de 26/11), com `FLEXSCAN_CONFIRMAR_STOP=1` (o padrão):** a stop (ordType 4) executada,
+   parcial ou cancelada pelo webhook também só dispara a consulta imediata, e vale a consulta (também
+   com o nosso DELETE em curso). Custo: o fill/cancel da stop chega ao motor ~0,3–0,4 s depois do
+   webhook (a 234905 de 27/11: o ZERADA 2 ms depois do webhook; a consulta do PUT do dia, 327 ms).
+   A edição (`Editada`) e o aceite continuam pelo webhook. Com 0, como antes.
 7. Resposta **200 depois de validar e enfileirar** (antes do motor); fila cheia → 503.
 
 ### 5.3 Log
@@ -269,6 +274,7 @@ periódica segura as execuções). Rotação de segredo (cabem 2 por alvo) fica 
 | `FLEXSCAN_CONFIRMA_S` | 5 | consulta ativa |
 | `FLEXSCAN_CONSULTA_S` | 5 | vivas |
 | `FLEXSCAN_CONFIRMAR_FILL` | 1 | §5.2 item 6 |
+| `FLEXSCAN_CONFIRMAR_STOP` | 1 | §5.2 item 6 (v1.37) |
 | `FLEXSCAN_LOGIN_HORA` | 08:30 | |
 
 ## 7. Alertas novos (`docs/ALERTAS.md`)
