@@ -3,7 +3,7 @@
 Preparado em 30/11. **Data a combinar, depois das 14:30.** O George lê antes de rodar. Os comandos com
 `sudo` são do George e estão numerados de **U1** a **U6**; a lista está no §8.
 
-- **Branch:** `hmac-webhook` (worktree `../kalman-ordens-hmac`), a partir da v1.36.5 (`f1da7d2`).
+- **Branch:** `hmac-webhook` (worktree `../kalman-ordens-hmac`), a partir da v1.36.5 (`f1da7d2`), com o `main` da v1.36.6 (instalada em 30/11) trazido em `a721a3c`.
 - **Binário:** `<COMMIT>` e sha256 `<SHA256>` (`dist/kalman-ordens` da worktree, `scripts/build.sh`).
   **Os dois ficam em branco até a suíte do §0.2 passar.**
 - **Pré-requisito:** a suíte completa (`-race`, memória e MariaDB) com `FIM rc=0` no commit final. Ela
@@ -54,14 +54,14 @@ O resultado (log, `<COMMIT>` e `<SHA256>`) entra no topo deste roteiro, e vai ao
 
 ### 0.3 A volta
 
-O binário da v1.36.5 (`kalman-ordens.7a0e7f419bf2`, guardado no U1) e o `service.env` de antes (U2),
+O binário da v1.36.6 (`kalman-ordens.a3d0f462db48`, guardado no U1) e o `service.env` de antes (U2),
 com restart (§7). Sem banco. A rotação do secret do SIMULADOR não precisa voltar: com a assinatura
 `desligada`, o secret não é usado.
 
 ## 1. Antes (sem mudar nada)
 
 ```bash
-date; /opt/kalman-ordens/kalman-ordens versao               # 7a0e7f419bf2 (a v1.36.5)
+date; /opt/kalman-ordens/kalman-ordens versao               # a3d0f462db48 (a v1.36.6)
 sha256sum /home/gammaquant/kalman-ordens-hmac/dist/kalman-ordens   # <SHA256>
 /home/gammaquant/kalman-ordens-hmac/dist/kalman-ordens versao        # <COMMIT>
 curl -s 127.0.0.1:9092/saude | jq -c '{versao, ambientes_permitidos, criticos: .alertas_criticos,
@@ -77,9 +77,9 @@ me chame.
 
 ## 2. Guardar o que está instalado
 
-**U1**: o binário da v1.36.5.
+**U1**: o binário da v1.36.6.
 ```bash
-sudo cp -a /opt/kalman-ordens/kalman-ordens /opt/kalman-ordens/kalman-ordens.7a0e7f419bf2
+sudo cp -a /opt/kalman-ordens/kalman-ordens /opt/kalman-ordens/kalman-ordens.a3d0f462db48
 ```
 
 **U2**: o `service.env` de agora (com as permissões).
@@ -193,9 +193,9 @@ Sem mudança: o `vigia-stop` continua observando as stops do PnT.
 **U5**: o `service.env` e o binário de antes, e o restart.
 ```bash
 sudo cp -a /etc/kalman-ordens/service.env.antes-hmac-etapa1 /etc/kalman-ordens/service.env
-sudo install -o root -g root -m 755 /opt/kalman-ordens/kalman-ordens.7a0e7f419bf2 /opt/kalman-ordens/kalman-ordens
+sudo install -o root -g root -m 755 /opt/kalman-ordens/kalman-ordens.a3d0f462db48 /opt/kalman-ordens/kalman-ordens
 sudo systemctl restart kalman-ordens
-/opt/kalman-ordens/kalman-ordens versao                      # 7a0e7f419bf2
+/opt/kalman-ordens/kalman-ordens versao                      # a3d0f462db48
 sudo grep -cE '^(FLEXSCAN_WEBHOOK_ASSINATURA|REAL_FLEXSCAN_CONFIRMAR_STOP)' /etc/kalman-ordens/service.env   # 0
 ```
 Também é um login REAL da Flexscan (o aviso do §3 vale).
@@ -208,7 +208,7 @@ Também é um login REAL da Flexscan (o aviso do §3 vale).
 | nº | § | o que faz | muda algo? |
 |---|---|---|---|
 | — | 1 | conta as três chaves no `service.env` (sem mostrar linhas) | não |
-| U1 | 2 | guarda o binário da v1.36.5 (`kalman-ordens.7a0e7f419bf2`) | grava a cópia |
+| U1 | 2 | guarda o binário da v1.36.6 (`kalman-ordens.a3d0f462db48`) | grava a cópia |
 | U2 | 2 | guarda o `service.env` (`service.env.antes-hmac-etapa1`) | grava a cópia |
 | U3 | 3 | as duas chaves no fim do `service.env`; diff filtrado e permissões | **muda o env** |
 | U4 | 3 | instala o binário e reinicia | **troca o binário e reinicia o serviço** |
