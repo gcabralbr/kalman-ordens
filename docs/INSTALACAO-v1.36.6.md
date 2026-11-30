@@ -17,7 +17,7 @@ são do George e estão numerados de **U1** a **U4**; a lista está no §8.
 
 ## 0. O que entra
 
-Uma linha de código (`internal/flexscan/ponte.go`, `finalizadaNoTexto`): o `DELETE` recusado com
+Duas linhas de código. **A principal** (`internal/flexscan/ponte.go`, `finalizadaNoTexto`): o `DELETE` recusado com
 **403** e o texto "order cannot be canceled because it is in the state: Finalizado" passa a dizer que
 a stop executou, como o 400. A BTG REAL (a 234957, 30/11) e o simulador (a 234339, 28/10) respondem
 403; o código só reconhecia o 400 da documentação.
@@ -26,7 +26,12 @@ a stop executou, como o 400. A BTG REAL (a 234957, 30/11) e o simulador (a 23433
   **sem o fill**. Antes, o 35=9 ia sem o 39=2 e o furado mandava a 1031: uma compra (ou venda) a mais
   quando o fill da stop aparecesse. Agora: `CANCEL_STOP_REJEITADO` e `AGUARDANDO_STOP`, sem a 1031
   (o D2 da v1.36.5).
-- **Fora desse caso, nada muda.** A 234957 de 30/11 (sem furo, a consulta já com o fill) segue igual.
+- **O `foraDoHorario` (o mesmo arquivo, George, 30/11):** a recusa de um `DELETE`/`PUT` com o texto de
+  horário ("trading hours", "horário", "market closed") é reconhecida com **qualquer 4xx**, não só o 400
+  (o status real nunca foi visto). O efeito é só o texto do 35=9: `[flexscan] FORA_DO_HORARIO: ...` em
+  vez de `[flexscan 403] ...`. Teste: `internal/flexscan/recusa_test.go`, conferido ao contrário. O 403
+  no POST continua dando o `FLEXSCAN_PERMISSAO`.
+- **Fora desses casos, nada muda.** A 234957 de 30/11 (sem furo, a consulta já com o fill) segue igual.
 - **Contrato com o Kalman: sem mudança.** Nenhum alerta novo; sem chaves novas, sem migração, sem
   mudança na unidade, no `service.env` ou em `deploy/`.
 

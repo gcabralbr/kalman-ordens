@@ -1109,10 +1109,12 @@ func finalizadaNoTexto(r Resposta) bool {
 		strings.Contains(t, "filled") || strings.Contains(t, "finished"))
 }
 
-// foraDoHorario: o 400 de horário (o texto exato é [SIM-6]; até lá, pelas palavras).
+// foraDoHorario: a recusa de horário (o texto exato é [SIM-6]; até lá, pelas palavras). v1.36.6:
+// qualquer 4xx, porque o status real nunca foi visto e a Flexscan responde 403 onde a documentação diz
+// 400 ("Finalizado", finalizadaNoTexto).
 func foraDoHorario(r Resposta) bool {
 	t := strings.ToLower(r.TextoErro())
-	return r.Status == http.StatusBadRequest && (strings.Contains(t, "trading hours") || strings.Contains(t, "horario") || strings.Contains(t, "horário") || strings.Contains(t, "market closed"))
+	return r.Status >= 400 && r.Status < 500 && (strings.Contains(t, "trading hours") || strings.Contains(t, "horario") || strings.Contains(t, "horário") || strings.Contains(t, "market closed"))
 }
 
 // consultar: GET /orders/{id} e funde.
