@@ -1,6 +1,6 @@
 # v1.36.6 na .53: o DELETE recusado com 403 "Finalizado"
 
-Preparado em 30/11. **Para 01/12, depois das 14:30.** O George lê antes de rodar. Os comandos com `sudo`
+Preparado em 30/11 para 01/12; **instalada em 30/11 14:06** (§9). O George lê antes de rodar. Os comandos com `sudo`
 são do George e estão numerados de **U1** a **U4**; a lista está no §8.
 
 - **Branch:** `v1.36.6` (worktree `../kalman-ordens-v1366`), a partir do `main` (`cb4c60c`). Desde a
@@ -144,4 +144,12 @@ Também é um login REAL da Flexscan (o aviso do §3 vale).
 
 ## 9. Resultado
 
-(a preencher)
+**Instalada em 30/11 às 14:06** pelo George (U1–U3; um dia antes do planejado, depois da zeragem,
+com a suíte rc=0 da manhã). U4 não foi preciso.
+
+- `versao` `a3d0f462db48`; `NRestarts=0`; migrações: nenhuma pendente.
+- Logins da Flexscan `btg_gammaquant` e `flx_gammaquant` OK; conciliações 0/0; `criticos {}`.
+- REAL: sessão logada, canais `NO_AR`, webhook cadastrado, posição 0.
+- Destinos REAL: 1450 PNT ok, 5725 FLEXSCAN ok, 35 `REAL_REVOGADO` (como antes).
+- O §4 (o caso de verdade, furo com o 403 "Finalizado") fica para quando acontecer.
+- Volta guardada: `/opt/kalman-ordens/kalman-ordens.7a0e7f419bf2` (U1).
