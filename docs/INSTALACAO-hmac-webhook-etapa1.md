@@ -227,7 +227,12 @@ Também é um login REAL da Flexscan (o aviso do §3 vale).
   `desligada`, 0, 0.
 - **§4.2:** os três zeros (nenhum secret no journal, no tráfego nem no /saude).
 - **§4.4:** o REAL igual (35 `REAL_REVOGADO`, como decidido).
-- **§4.3 pendente:** nenhum webhook do SIMULADOR até agora (`contagem` toda 0, `ultima` null). A API da
-  Flexscan não tem um endpoint de teste do notifier; o primeiro webhook vem da boleta do SIMULADOR em
-  01/12 a partir das 09:00 (5725, `S-1117150`), ou de um teste disparado pela própria Flexscan.
+- **§4.3 (01/12, George): concluído.** Boleta `1201091405` (5725, SIMULADOR, `S-1117150`, C 1 lim 180085):
+  - POST 09:14:05.095 → WEBHOOK 09:14:05.270 `VIVA` `[assinatura valida; X-Iflex: X-Iflex-Signature,X-Iflex-Timestamp,X-Iflex-Webhook-Id]`;
+  - DELETE 09:14:48.550 → CONSULTA `CANCELADA` 09:14:48.935 → WEBHOOK 09:14:49.586 `CANCELADA` `[assinatura valida]`;
+  - `contagem`: `valida` 2, as outras classes 0; nenhum "assinatura não válida" no journal; posições `[0,0]`.
+  - **A renovação diária funciona:** o secret usado foi o do recadastro das 08:02 de 01/12 (a Flexscan
+    limpou o cadastro de madrugada; `segredo_obtido_em` 08:02:00, `rotacoes_falhas` 0).
+- **Próximo:** alguns pregões em `observa` no SIMULADOR com o 5725 ligado; depois, a proposta da 2ª
+  etapa (o REAL em `observa`), com roteiro próprio.
 - Volta guardada: `/opt/kalman-ordens/kalman-ordens.a3d0f462db48` e o `service.env.antes-hmac-etapa1`.
