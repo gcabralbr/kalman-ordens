@@ -1112,7 +1112,7 @@ func (e *Executor) pedido(p roteiro.Passo) error {
 	return e.http("POST", "/ordens", string(j))
 }
 
-// sinal: sinal ID [parte=N] [partes=N] [modulo=M] [ts=T] e=OP:C|V[:UID[:QTD[:QTD_MAX]]] ... s=OP:C|V:MOTIVO[:UID]
+// sinal: sinal ID [parte=N] [partes=N] [modulo=M] [ambiente=A] [ts=T] e=OP:C|V[:UID[:QTD[:QTD_MAX]]] ... s=OP:C|V:MOTIVO[:UID]
 // ... → POST /sinais (v1.10 §6). Entrada: qtd 1, stop_pts 500, motivo SINAL; uid 7 se ausente.
 // ts_decisao = hora do relógio no primeiro envio do sinal e o mesmo nos reenvios.
 func (e *Executor) sinal(p roteiro.Passo) error {
@@ -1129,8 +1129,8 @@ func (e *Executor) sinal(p roteiro.Passo) error {
 		switch k {
 		case "parte", "partes":
 			b[k], _ = strconv.Atoi(v)
-		case "modulo":
-			b["modulo"] = v
+		case "modulo", "ambiente":
+			b[k] = v
 		case "ts":
 			b["ts_decisao"] = v
 		case "e", "s":

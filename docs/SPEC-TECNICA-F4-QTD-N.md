@@ -260,12 +260,17 @@ Referência do lado Kalman: `~/meus_scripts/KalmanWIN-f4/docs/SPEC-F4-QTD-N-KALM
 - E2: `recebe.go` (o relógio do furo recomeça a cada fill parcial da 1014 disparada, com ou sem a saída
   por replace). Roteiro 151.
 - **E2b, achado ao escrever o 154:** `ajustarProtecao` fazia o replace da 1014 com `qtd = posição`.
-  Com a 1014 já executada em parte (1 de 3), o ajuste do stop (TRSP) saía com 38=2. Como a 38 é a
-  quantidade total, ficaria só 1 aberto para uma posição de 2. Agora vai com executado + posição
-  (`protecao.go`). Isso só acontece com N > 1. A saída já fazia assim (`saida.go`: `s.QtdExec + |pos|`).
+  Com a 1014 já executada em parte (1 de 3) e sem 39=B (o REAL do PnT não manda), o tick seguinte via
+  `p.Qtd` 3 ≠ posição 2 e mandava um 35=G com 38=2. Como a 38 é a quantidade total, ficaria só 1 aberto
+  para uma posição de 2. Agora compara e manda executado + posição (`protecao.go`): com a 1014 parcial, o
+  tick não mexe nela. Isso só acontece com N > 1. A saída já fazia assim (`saida.go`: `s.QtdExec + |pos|`).
+  O ajuste manual (TRSP) nesse estado já era recusado (`SEM_PROTECAO`, "operação em saída"); o 154
+  confere as duas coisas.
 - E3: `flexscan/ponte.go` (na aceitação da edição vale a qtd do retrato; diferente → aviso no tráfego);
   `motor/recebe.go` (`replaceConfirmado` com a 38: na Flexscan, diferente da pedida → alerta, cancel com
   `canceladaPorQtd` e recriação pela P8); `flexscan/falso` (`IgnorarQtty`, verbo `flx_ignora_qtty`).
-  Teste de unidade `internal/flexscan/edicao_qtd_test.go`. Roteiro 152.
-- E4: roteiros 153–161. O executor ganhou `qtd_max=` no `entrada` e `e=OP:LADO:UID:QTD:QTD_MAX` no `sinal`.
+  Teste de unidade `internal/flexscan/edicao_qtd_test.go`. Roteiro 152. O alerta entrou no catálogo
+  (`alerta.go`, não crítico: o `PROTECAO_RECRIADA` crítico vem em seguida) e em `docs/ALERTAS.md`.
+- E4: roteiros 153–161. O executor ganhou `qtd_max=` no `entrada` e `e=OP:LADO:UID:QTD:QTD_MAX` e
+  `ambiente=` no `sinal`.
 - `deploy/service.env.example`: sem as `REAL_LIMITE_*`.

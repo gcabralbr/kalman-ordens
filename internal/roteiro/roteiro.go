@@ -512,12 +512,12 @@ func conferir(p Passo, capturas map[string]bool) error {
 		}
 	case "sinal":
 		if len(p.Args) < 1 {
-			return fmt.Errorf("%s: sinal ID [parte=N] [partes=N] [modulo=M] [ts=T] e=OP:C|V[:UID] ... s=OP:C|V:MOTIVO[:UID] ...", p.Origem)
+			return fmt.Errorf("%s: sinal ID [parte=N] [partes=N] [modulo=M] [ambiente=A] [ts=T] e=OP:C|V[:UID[:QTD[:QTD_MAX]]] ... s=OP:C|V:MOTIVO[:UID] ...", p.Origem)
 		}
 		for _, a := range p.Args[1:] {
 			k, v, _ := strings.Cut(a, "=")
 			switch k {
-			case "parte", "partes", "modulo", "ts":
+			case "parte", "partes", "modulo", "ambiente", "ts":
 			case "e", "s":
 				c := strings.Split(v, ":")
 				if len(c) < 2 || (c[1] != "C" && c[1] != "V") || (k == "s" && len(c) < 3) {

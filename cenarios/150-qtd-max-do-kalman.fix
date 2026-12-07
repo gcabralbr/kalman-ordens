@@ -12,6 +12,7 @@ config REAL_FLEXSCAN_URL=falso
 config LIMITE_INTERVALO_ENTRADAS_S=0
 config LIMITE_ENTRADAS_MIN=20
 config LIMITE_RECUSAS_PARADA=50
+config FLEXSCAN_CONTAS_HML=S-1117150,S-1117151
 # uid 8: habilitação padrão (0/0); uid 9: a "habilitação antiga" com qtd_max=1 e posicao_max=1
 usuario 8 hml {"Robo":{"Conector":"FLEXSCAN","CORSeqId":85,"CCONroConta":"S-1117150"}}
 habilita 8 conectores=flexscan
@@ -56,7 +57,7 @@ resposta aceito=false codigo=CAMPO_INVALIDO
 flx_nada
 
 # --- 5. o /sinais com qtd_max no item de entrada (e=OP:LADO:UID:QTD:QTD_MAX)
-sinal S150 e=15009:V:8:2:2
+sinal S150 ambiente=SIMULADOR e=15009:V:8:2:2
 flx_recebe POST name=KM-E-15009-1 account=S-1117150 qtty=2 ordType=2
 
 # --- 6. o REAL: sem LIMITE_QTD_ORDEM (D7), mas o qtd_max do Kalman vale

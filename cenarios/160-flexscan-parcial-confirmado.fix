@@ -41,10 +41,10 @@ flx_executa $S1 qtd=1 preco=129950
 flx_webhook $S1
 evento SAIDA_EXECUTADA operacao_id=16001 qtd=1 preco=129950 origem=GESTOR
 saude posicao=2
-# o mercado desce; no TIMEOUT_SAIDA_S o repreço por PUT: o preço novo, a quantidade continua 3 (sem qtty)
+# o mercado desce; no TIMEOUT_SAIDA_S o repreço por PUT (1º repreço: bid − 2×50), a quantidade continua 3 (sem qtty)
 preco bid=129900 ask=129905 preco=129900
 avanca 2s
-flx_recebe PUT id=$S1 price=129850 qtty=-
+flx_recebe PUT id=$S1 price=129800 qtty=-
 flx_ordem $S1 status=5 qtd=3
 flx_executa $S1 qtd=2 preco=129900
 flx_webhook $S1

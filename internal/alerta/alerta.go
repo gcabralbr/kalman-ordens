@@ -54,6 +54,8 @@ var Catalogo = map[string]bool{
 	"REAL_CADASTRO_INUTILIZAVEL": false, "UID_COM_OPERACAO_ABERTA": false,
 	// v1.37 (hmac-webhook): o webhook com a assinatura que não vale (um por dia e classe)
 	"FLEXSCAN_WEBHOOK_ASSINATURA": false,
+	// F4 (SPEC-TECNICA-F4-QTD-N E3): a edição da stop aceita pela Flexscan com outra quantidade
+	"PROTECAO_QTD_DIVERGENTE": false,
 }
 
 // UmaVez (v1.36 §3.3): os alertas que se guardam pela chave até o Resolver, como um crítico, mas

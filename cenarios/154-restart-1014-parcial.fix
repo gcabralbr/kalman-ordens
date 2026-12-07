@@ -1,4 +1,4 @@
-cenario 154 F4 (E4): a 1014 de 3 executa 1 (posição 2) — o ajuste do stop depois disso vai com 38=3 (o total: executado + posição; até a F4 ia com 2 e sobrava 1 aberto); o restart com a 1014 parcial — o mass status traz a 1014 com 14=1 e o serviço não reaplica o fill nem reenvia nada; o resto executa depois do restart e zera
+cenario 154 F4 (E4): a 1014 de 3 executa 1 (posição 2) — o tick não manda replace (a 38 total é executado + posição = 3; até a F4 ia um 35=G com 2 e sobrava 1 aberto) e o ajuste manual segue recusado; o restart com a 1014 parcial — o mass status traz a 1014 com 14=1 e o serviço não reaplica o fill nem reenvia nada; o resto executa depois do restart e zera
 hora 2026-12-08 10:40:00
 # SPEC-TECNICA-F4-QTD-N §5 (E4). COMPRADO de 3 a 130010; a 1014 de 3 com gatilho 129510 e limite 129410.
 config LIMITE_POSICAO_MAX=3
@@ -22,28 +22,29 @@ envia @ER 11=KM-P-15401-1 37=dsa.15401.P 150=F 39=1 54=2 38=3 44=129410 847=1014
 evento SAIDA_EXECUTADA operacao_id=15401 qtd=1 preco=129480 origem=STOP_SERVIDOR
 saude posicao=2
 
-# --- o ajuste do stop com a 1014 executada em parte: o 35=G com a 38 total (3 = 1 executado + 2)
+# --- com a 1014 executada em parte, o tick não mexe nela: a 38 que ela protege é 3 (1 executado + 2 de
+# posição), igual à da ordem; até a F4 o tick mandava um 35=G com 38=2 e sobrava 1 aberto (E2b)
+avanca 3s
+nada
+# o ajuste manual nesse estado continua recusado (a stop já está executando)
 stop 15401 preco=129460
-resposta aceito=true situacao=ENVIADO preco_stop=129460 preco_limite=129360
-recebe 35=G 11=KM-P-15401-2 41=KM-P-15401-1 37=dsa.15401.P 38=3 44=129360 54=2 847=1014 20828=129460 20829=129360
-envia @ER 11=KM-P-15401-2 41=KM-P-15401-1 37=dsa.15401.P 150=5 39=1 54=2 38=3 44=129360 847=1014 14=1 151=2 6=129480 20828=129460 20829=129360
-evento PROTECAO_AJUSTADA operacao_id=15401 preco_stop=129460 qtd=3
+resposta aceito=false codigo=SEM_PROTECAO
 nada
 
 # --- restart: a posição (2) e a 1014 parcial voltam do banco; o mass status confirma 14=1
 reinicia_servico
 aguarda_logon
 recebe 35=AF 585=9 1=12345 584=>MS
-envia @ER 11=KM-P-15401-2 37=dsa.15401.P 150=I 39=1 584=$MS 54=2 38=3 44=129360 847=1014 14=1 151=2 6=129480 20828=129460 20829=129360
+envia @ER 11=KM-P-15401-1 37=dsa.15401.P 150=I 39=1 584=$MS 54=2 38=3 44=129410 847=1014 14=1 151=2 6=129480 20828=129510 20829=129410
 avanca 3s
 alerta CONCILIACAO
-saude posicao=2 divergente=false parada=null
+saude posicao=2 divergente=false
 conta_eventos SAIDA_EXECUTADA operacao_id=15401 = 1
 nada
 
 # --- o resto executa depois do restart: zera com 2
 preco bid=129450 ask=129455 preco=129455
-envia @ER 11=KM-P-15401-2 37=dsa.15401.P 150=F 39=2 54=2 38=3 44=129360 847=1014 32=2 31=129450 14=3 151=0 6=129460
+envia @ER 11=KM-P-15401-1 37=dsa.15401.P 150=F 39=2 54=2 38=3 44=129410 847=1014 32=2 31=129450 14=3 151=0 6=129460
 evento SAIDA_EXECUTADA operacao_id=15401 qtd=2 preco=129450 origem=STOP_SERVIDOR
 evento ZERADA operacao_id=15401 origem=STOP_SERVIDOR
 saude posicao=0 divergente=false
