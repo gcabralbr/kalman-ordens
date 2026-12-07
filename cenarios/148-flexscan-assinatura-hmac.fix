@@ -1,0 +1,57 @@
+cenario 148 Flexscan: a assinatura HMAC do webhook (v1.37, hmac-webhook) — observa: o secret só da resposta do recadastro, a classe no tráfego e no /saude, nada no Telegram; o restart rotaciona o secret no mesmo cadastro (sem duplicar); exige: a assinatura que não vale é 401 e a consulta cobre
+hora 2026-11-27 10:00:00
+# docs/referencia/flexscan-webhook-signature.md; aprovado em 26/11. O secret nunca aparece: o
+# flx_trafego procura os secrets da falsa em todo corpo do /flexscan/trafego.
+config FLEXSCAN_URL=falso
+config FLEXSCAN_WEBHOOK_URL=https://kalman.exemplo/flexscan/webhook/segredo-do-roteiro-0123456789abcdefghijkl
+config FLEXSCAN_WEBHOOK_ASSINATURA=observa
+config LIMITE_INTERVALO_ENTRADAS_S=0
+config LIMITE_ENTRADAS_MIN=10
+usuario 8 hml {"Robo":{"CORSeqId":88,"CCONroConta":"S-1117150"}}
+habilita 8 conectores=flexscan
+
+# a partida: o cadastro ausente, o recadastro devolve o secret (sem rotação)
+executa INICIO
+alerta FLEXSCAN_WEBHOOK_AUSENTE
+alerta RESOLVIDO
+saude flexscan.webhook_assinatura.modo=observa flexscan.webhook_assinatura.segredos_conhecidos=1 flexscan.webhook_assinatura.rotacoes=0
+flx_webhooks n=1
+
+# observa: o webhook assinado é válido; só os nomes dos headers no tráfego
+executa COMPRADO_FLX OP=2901
+saude flexscan.webhook_assinatura.ultima=valida flexscan.webhook_assinatura.contagem.valida=1
+flx_trafego tipo=WEBHOOK resumo=~X-Iflex-Signature,X-Iflex-Timestamp,X-Iflex-Webhook-Id] = 1
+sem_alerta FLEXSCAN_WEBHOOK_ASSINATURA
+
+# o notifier sem assinar: aceito (observa), só o WARN no journal (30/11: em observa, nada no Telegram)
+flx_assinatura nao
+flx_webhook $FP
+flx_webhook $FP
+sem_alerta FLEXSCAN_WEBHOOK_ASSINATURA
+saude flexscan.webhook_assinatura.contagem.sem_headers=2 flexscan.webhook_assinatura.ultima=sem_headers
+flx_trafego tipo=WEBHOOK resumo=~sem_headers = 2
+
+# o restart (já em exige): o cadastro está presente e a ponte não conhece o secret: rotação no mesmo
+# id, nenhum cadastro novo
+flx_assinatura sim
+reinicia_servico config=FLEXSCAN_WEBHOOK_ASSINATURA=exige
+aguarda_logon
+avanca 1s
+flx_webhooks n=1
+saude flexscan.webhook_assinatura.modo=exige flexscan.webhook_assinatura.rotacoes=1 flexscan.webhook_assinatura.segredos_conhecidos=1
+flx_trafego tipo=WEBHOOK_CADASTRO resumo=~rotacao = 1
+
+# exige: o válido entra; o de assinatura errada é 401 e não é lido — o stop executado chega pela consulta
+flx_webhook $FP
+saude flexscan.webhook_assinatura.ultima=valida posicao=1
+flx_assinatura errada
+preco bid=129400 ask=129405 preco=129400
+flx_executa $FP preco=129410
+flx_webhook status=401 $FP
+alerta_contem FLEXSCAN_WEBHOOK_ASSINATURA "descartado com 401 (modo exige; a consulta cobre); 1 recusa(s)"
+saude posicao=1 flexscan.webhook_assinatura.contagem.assinatura=1
+avanca 5s
+evento SAIDA_EXECUTADA operacao_id=2901 qtd=1 preco=129410 origem=STOP_SERVIDOR
+evento ZERADA operacao_id=2901 origem=STOP_SERVIDOR
+flx_trafego tipo=WEBHOOK status_http=401 resumo=~descartado = 1
+flx_nada

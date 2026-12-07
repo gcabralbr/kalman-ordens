@@ -82,8 +82,16 @@ func (e *Executor) flexscan(p roteiro.Passo) error {
 		}
 		return e.flx.Executar(args[0], qtd, px)
 	case "flx_webhook":
-		// a lista de retratos das ordens, na ordem dada
-		return e.flxWebhook(e.flx.CorpoWebhook(args...), http.StatusOK)
+		// a lista de retratos das ordens, na ordem dada; v1.37: status=401 = o receptor recusa (exige)
+		esperado := http.StatusOK
+		if len(args) > 0 && strings.HasPrefix(args[0], "status=") {
+			n, err := strconv.Atoi(strings.TrimPrefix(args[0], "status="))
+			if err != nil {
+				return fmt.Errorf("flx_webhook status=N ID...")
+			}
+			esperado, args = n, args[1:]
+		}
+		return e.flxWebhook(e.flx.CorpoWebhook(args...), esperado)
 	case "flx_webhook_em":
 		// v1.26: os retratos da falsa do alvo entregues na rota do webhook de outro ambiente
 		amb, err := dominio.LerAmbiente(args[0])
@@ -146,6 +154,10 @@ func (e *Executor) flexscan(p roteiro.Passo) error {
 		}
 		e.flx.RecusarEdicao(args[0], texto)
 		return nil
+	case "flx_ignora_qtty":
+		// F4 (E3): as edições aceitas da ordem não mudam a quantidade
+		e.flx.IgnorarQtty(args[0])
+		return nil
 	case "flx_cancela":
 		e.flx.Cancelar(args[0])
 		return nil
@@ -161,6 +173,10 @@ func (e *Executor) flexscan(p roteiro.Passo) error {
 		return nil
 	case "flx_webhooks":
 		return e.flxWebhooks(args)
+	case "flx_assinatura":
+		// v1.37: flx_assinatura sim|nao|anterior|errada|velha|v2|so_ts — como o notifier falso assina
+		e.flx.AssinarWebhooks(args[0])
+		return nil
 	case "flx_nao_achada":
 		// flx_nao_achada 250ms: o GET da ordem dá 404 até esse tempo depois do POST (0 = desliga)
 		d, err := time.ParseDuration(args[0])
@@ -268,6 +284,10 @@ func (e *Executor) flexscan(p roteiro.Passo) error {
 func (e *Executor) flxWebhook(corpo []byte, esperado int) error {
 	req := httptest.NewRequest(http.MethodPost, e.svc.caminho, bytes.NewReader(corpo))
 	req.Header.Set("X-Real-IP", "177.71.196.212")
+	// v1.37: o notifier falso assina com o secret do cadastro (flx_assinatura muda o jeito)
+	for k, v := range e.flx.CabecalhosWebhook(corpo) {
+		req.Header[k] = v
+	}
 	w := httptest.NewRecorder()
 	e.svc.receptor.ServeHTTP(w, req)
 	if w.Code != esperado {
@@ -416,7 +436,7 @@ func (e *Executor) flxTrafego(args []string) error {
 	}
 	e.svc.http.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, q, nil))
 	corpo := rec.Body.String()
-	segredos := append(e.flx.Tokens(), SenhaFlexscanRoteiro, SegredoWebhookRoteiro, SenhaFlexscanRoteiro+"-real", SegredoWebhookRoteiro+"-real")
+	segredos := append(append(e.flx.Tokens(), e.flx.Segredos()...), SenhaFlexscanRoteiro, SegredoWebhookRoteiro, SenhaFlexscanRoteiro+"-real", SegredoWebhookRoteiro+"-real")
 	if u := e.cfg.Texto("FLEXSCAN_WEBHOOK_URL", ""); u != "" {
 		segredos = append(segredos, u)
 	}

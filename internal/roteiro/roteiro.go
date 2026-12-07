@@ -60,8 +60,8 @@ var verbos = map[string]int{
 	"corrompe_store": 0, "descarta": -1, "sinal": -1,
 	// SPEC-FLEXSCAN-v1: a Flexscan falsa (config FLEXSCAN_URL=falso)
 	"flx_recebe": -1, "flx_nada": 0, "flx_executa": -1, "flx_webhook": -1, "flx_webhook_corpo": -1, "flx_webhook_http": -1,
-	"flx_falha": -1, "flx_recusa_edicao": -1, "flx_cancela": 1, "flx_token_expira": 0, "flx_fora_do_ar": 1, "flx_altera": -1, "flx_ordem": -1,
-	"flx_login": 1, "flx_cria": -1, "flx_webhooks": -1, "flx_nao_achada": 1, "flx_trafego": -1, "flx_ambiente": 1, "flx_webhook_em": -1, "contrato": -1, "contrato_evento": 2,
+	"flx_falha": -1, "flx_recusa_edicao": -1, "flx_cancela": 1, "flx_ignora_qtty": 1, "flx_token_expira": 0, "flx_fora_do_ar": 1, "flx_altera": -1, "flx_ordem": -1,
+	"flx_login": 1, "flx_cria": -1, "flx_webhooks": -1, "flx_nao_achada": 1, "flx_trafego": -1, "flx_ambiente": 1, "flx_webhook_em": -1, "flx_assinatura": 1, "contrato": -1, "contrato_evento": 2,
 }
 
 // verbosDePreparo também valem no _comum.fix e no cabeçalho (Cenario.Preparo).
@@ -512,12 +512,12 @@ func conferir(p Passo, capturas map[string]bool) error {
 		}
 	case "sinal":
 		if len(p.Args) < 1 {
-			return fmt.Errorf("%s: sinal ID [parte=N] [partes=N] [modulo=M] [ts=T] e=OP:C|V[:UID] ... s=OP:C|V:MOTIVO[:UID] ...", p.Origem)
+			return fmt.Errorf("%s: sinal ID [parte=N] [partes=N] [modulo=M] [ambiente=A] [ts=T] e=OP:C|V[:UID[:QTD[:QTD_MAX]]] ... s=OP:C|V:MOTIVO[:UID] ...", p.Origem)
 		}
 		for _, a := range p.Args[1:] {
 			k, v, _ := strings.Cut(a, "=")
 			switch k {
-			case "parte", "partes", "modulo", "ts":
+			case "parte", "partes", "modulo", "ambiente", "ts":
 			case "e", "s":
 				c := strings.Split(v, ":")
 				if len(c) < 2 || (c[1] != "C" && c[1] != "V") || (k == "s" && len(c) < 3) {

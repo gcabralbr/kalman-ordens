@@ -49,6 +49,7 @@ type Config struct {
 	AtrasoWebhook       time.Duration // FLEXSCAN_WEBHOOK_ATRASO_S (sem uso desde a v1.22: EsperaWebhook)
 	EsperaWebhook       time.Duration // v1.22: FLEXSCAN_WEBHOOK_ESPERA_S, o webhook de uma ordem depois da ação ou da mudança (0 = não espera)
 	ConfirmarFill       bool          // FLEXSCAN_CONFIRMAR_FILL
+	ConfirmarStop       bool          // FLEXSCAN_CONFIRMAR_STOP (v1.37, pedido da .51 de 26/11)
 	Webhook             bool          // o receptor está ligado (sem ele, só consulta e nada de alerta de atraso)
 	RenovarAntes        time.Duration // FLEXSCAN_RENOVAR_ANTES_MIN
 	VidaToken           time.Duration // FLEXSCAN_TOKEN_VIDA_H (token sem exp)
@@ -74,11 +75,16 @@ type Config struct {
 	// v1.29: FLEXSCAN_WEBHOOK_FALTAS_N esperas seguidas sem webhook = FLEXSCAN_WEBHOOK_SEM_CHEGAR e a
 	// conferência na hora (0 = o padrão, 3)
 	FaltasWebhook int
+	// v1.37 (assinatura.go): FLEXSCAN_WEBHOOK_ASSINATURA, desligada | observa | exige
+	Assinatura string
 }
 
 func (c *Config) padroes() {
 	if c.FaltasWebhook <= 0 {
 		c.FaltasWebhook = 3
+	}
+	if c.Assinatura == "" {
+		c.Assinatura = AssinaturaDesligada
 	}
 	if c.Agenda == nil {
 		a := AgendaSempre
@@ -257,6 +263,9 @@ type Ponte struct {
 	diaWebhookOK string
 	confPor      string
 
+	// v1.37 (assinatura.go): os secrets dos nossos cadastros (só em memória) e os contadores
+	assin estadoAssinatura
+
 	entregues atomic.Int64
 	ctx       context.Context
 	cancelar  context.CancelFunc
@@ -392,7 +401,7 @@ func (p *Ponte) Saude() map[string]any {
 		"ordens_acompanhadas": len(p.ordens), "ordens_vivas": vivas, "ultimo_erro": p.ultimoErro, "receptor": p.cfg.Webhook,
 		"webhook_cadastrado": cad, "webhook_conferido_em": confEm, "webhook_recadastrado_em": recadEm, "ultimo_login": ultLogin,
 		"webhook_faltas_seguidas": p.whFaltas, "webhook_esperado": p.cfg.esperaWebhook(), "janela": p.cfg.Agenda.Texto(), "ativa": p.ativaPor != "", "ativa_por": nulo(p.ativaPor),
-		"dormindo": p.dormindo}
+		"dormindo": p.dormindo, "webhook_assinatura": p.saudeAssinaturaLocked()}
 }
 
 // ---------------------------------------------------------------- sessão (login e token)
@@ -1205,6 +1214,14 @@ func (p *Ponte) fundirLocked(o *ordemP, e Estado, origem string) ([]pnt.Mensagem
 		// aprendida agora (restart): o estado entregue é o que o motor já tem; parte daqui
 		o.preco, o.stop = e.Preco, e.Stop
 	}
+	// 0. a stop (ordType 4) executada ou cancelada pelo webhook (v1.37, pedido da .51 de 26/11): o
+	// webhook só dispara a consulta imediata, e vale a consulta, como no fill da limitada (item 1).
+	// Vale também com o nosso DELETE em curso; a edição (Editada) e o aceite seguem pelo webhook.
+	if e.Fonte == "webhook" && p.cfg.ConfirmarStop && o.tipo == "4" && !o.fase.Terminal() &&
+		(e.Exec > o.exec || e.Fase == FaseExecutada || e.Fase == FaseCancelada) {
+		p.consultaDoWebhookLocked(o, "confirma")
+		return nil, nil
+	}
 	espontanea := false
 	// 1. executado só sobe
 	if e.Exec > o.exec {
@@ -1267,6 +1284,12 @@ func (p *Ponte) fundirLocked(o *ordemP, e Estado, origem string) ([]pnt.Mensagem
 			o.ativaDesde = time.Time{}
 			if pd.qtd > 0 {
 				o.qtd = pd.qtd
+				if e.Qtd > 0 && e.Qtd != pd.qtd {
+					// F4 (E3): aceita com outra qtd (o qtty do PUT ignorado): vale a da corretora, na 38
+					// do 150=5; o motor alerta PROTECAO_QTD_DIVERGENTE e recria a stop
+					av = append(av, p.avisoQtdDivergente(o, pd.qtd, e.Qtd))
+					o.qtd = e.Qtd
+				}
 			}
 			if !e.Preco.Equal(pd.preco) && e.Preco.IsPositive() {
 				av = append(av, p.avisoPrecoAjustado(o, pd.preco, e.Preco))
@@ -1370,6 +1393,16 @@ func (p *Ponte) avisoPrecoAjustado(o *ordemP, de, para decimal.Decimal) func(*Po
 		p.traf.linha(TrafegoPreco, "REC", -1, -1, nome, id, fmt.Sprintf("enviado %s efetivo %s", de, para))
 		p.ouv.Registrar(repo.EventoFIX{Direcao: "REC", MsgType: "FLX-PRECO", ClOrdID: nome, OrderID: id,
 			Texto: fmt.Sprintf("preço ajustado pela Flexscan: %s -> %s", de, para)})
+	}
+}
+
+func (p *Ponte) avisoQtdDivergente(o *ordemP, pedida, efetiva int) func(*Ponte) {
+	nome, id := o.nome, o.id
+	return func(p *Ponte) {
+		slog.Warn("flexscan: edição aceita com outra quantidade", "nome", nome, "pedida", pedida, "efetiva", efetiva)
+		p.traf.linha(TrafegoPreco, "REC", -1, -1, nome, id, fmt.Sprintf("qtd pedida %d efetiva %d", pedida, efetiva))
+		p.ouv.Registrar(repo.EventoFIX{Direcao: "REC", MsgType: "FLX-QTD", ClOrdID: nome, OrderID: id,
+			Texto: fmt.Sprintf("edição aceita pela Flexscan com outra quantidade: pedida %d, efetiva %d", pedida, efetiva)})
 	}
 }
 
@@ -1688,13 +1721,18 @@ func (p *Ponte) listarConta(ctx context.Context, conta string) ([]Estado, bool) 
 // ReceberWebhook: um corpo já validado pelo receptor (segredo certo). Volta erro se a forma é
 // desconhecida (o receptor responde 200 assim mesmo, SPEC §5.2 item 1).
 func (p *Ponte) ReceberWebhook(corpo []byte, origem string) error {
+	return p.receberWebhook(corpo, origem, "")
+}
+
+// receberWebhook: assinatura (v1.37) é o texto da conferência para o resumo do tráfego ("" = desligada).
+func (p *Ponte) receberWebhook(corpo []byte, origem, assinatura string) error {
 	p.mu.Lock()
 	p.webhooks++
 	p.ultWebhook = time.Now()
 	p.mu.Unlock()
 	p.ouv.Registrar(repo.EventoFIX{Direcao: "REC", MsgType: "FLX-WH", Texto: "origem " + origem, Bruta: mascararCorpo(string(corpo))})
 	es, err := LerWebhook(corpo)
-	p.registrarWebhook(es, err, origem)
+	p.registrarWebhook(es, err, origem, assinatura)
 	if err != nil {
 		p.ouv.Alertar("FLEXSCAN_WEBHOOK_INVALIDO", "FLEXSCAN_WEBHOOK_INVALIDO", "[flexscan] webhook com forma desconhecida: "+err.Error())
 		p.mu.Lock()
@@ -1847,13 +1885,36 @@ func codigoTexto(c int) string {
 // registrarWebhook (v1.21): a linha do tráfego de um webhook recebido (o receptor respondeu 200).
 // ip (v1.24, FX-7): de onde veio (o X-Real-IP do nginx), para ver se a Flexscan chama sempre do
 // mesmo endereço antes de pôr o filtro de IP.
-func (p *Ponte) registrarWebhook(es []Estado, err error, ip string) {
+// v1.37: com a assinatura ligada, o resumo termina com a conferência (a classe e só os nomes dos
+// headers X-Iflex-*).
+func (p *Ponte) registrarWebhook(es []Estado, err error, ip, assinatura string) {
 	if err != nil {
-		p.traf.webhook(ip, "", "", "forma desconhecida: "+err.Error())
+		p.traf.webhook(ip, "", "", "forma desconhecida: "+err.Error()+assinatura)
 		return
 	}
 	cl, id, resumo, nomes := resumoWebhook(es)
-	p.traf.webhook(ip, cl, id, resumo, nomes...)
+	p.traf.webhook(ip, cl, id, resumo+assinatura, nomes...)
+}
+
+// textoAssinatura: o fim do resumo do webhook ("" com a assinatura desligada).
+func textoAssinatura(classe, headers string) string {
+	if classe == "" {
+		return ""
+	}
+	if headers == "" {
+		headers = "nenhum"
+	}
+	return " [assinatura " + classe + "; X-Iflex: " + headers + "]"
+}
+
+// WebhookDescartado (v1.37, modo exige): a assinatura não vale; 401 e nada é lido do corpo. A
+// linha do tráfego diz a classe e os nomes dos headers, nunca os valores nem o corpo.
+func (p *Ponte) WebhookDescartado(classe, headers, ip string) {
+	l := LinhaTrafego{Tipo: TrafegoWebhook, Direcao: "REC", Resumo: resumoTrafego("descartado (401):" + textoAssinatura(classe, headers))}
+	if ip != "" {
+		l.IP = &ip
+	}
+	p.traf.anexar(l, http.StatusUnauthorized, -1, "", "")
 }
 
 // resumoWebhook: os retratos de um webhook (o clordid e o id quando é uma ordem só; com vários, os

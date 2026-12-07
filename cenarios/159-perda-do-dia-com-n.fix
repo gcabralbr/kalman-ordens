@@ -1,0 +1,37 @@
+cenario 159 F4 (E4): a perda do dia conta pontos × contratos — com 3 a 130010, o mercado a 129850 (−160 × 3 = −480) não para; a 129800 (−210 × 3 = −630 ≤ −600) para em BLOQUEAR com a posição e a 1014 de 3 mantidas; a saída do gestor zera os 3 e o pnl_pts vem × qtd
+hora 2026-12-08 11:40:00
+# SPEC-TECNICA-F4-QTD-N §5 (E4); o cenário 15 com N. Com 1 contrato, −210 não pararia.
+config LIMITE_PERDA_DIA_PTS=600
+config LIMITE_POSICAO_MAX=3
+config LIMITE_QTD_ORDEM=3
+config LIMITE_MENSAGENS_MIN=1000
+
+executa INICIO
+entrada 15901 C qtd=3
+resposta aceito=true
+recebe 35=D 11=KM-E-15901-1 38=3 44=130020 847=1031
+envia @ER 11=KM-E-15901-1 37=dsa.15901.E 150=F 39=2 54=1 38=3 44=130020 847=1031 32=3 31=130010 14=3 151=0 6=130010
+evento ENTRADA_EXECUTADA operacao_id=15901 qtd=3 qtd_total=3
+recebe 35=D 11=KM-P-15901-1 38=3 847=1014 20828=129510 20829=129410
+envia @ER 11=KM-P-15901-1 37=dsa.15901.P 150=0 39=0 54=2 38=3 44=129410 847=1014 14=0 151=3 6=0
+evento PROTEGIDA operacao_id=15901 qtd=3
+
+preco bid=129845 ask=129850 preco=129850
+avanca 200ms
+sem_alerta PARADA
+saude parada=null posicao=3
+preco bid=129795 ask=129800 preco=129800
+avanca 200ms
+alerta PARADA
+saude parada.modo=BLOQUEAR parada.origem=auto posicao=3
+# BLOQUEAR mantém a 1014 de 3
+nada
+
+saida 15901 V STOP
+resposta aceito=true
+recebe 35=F 11=KM-P-15901-2 41=KM-P-15901-1 37=dsa.15901.P
+envia @ER 11=KM-P-15901-2 41=KM-P-15901-1 37=dsa.15901.P 150=4 39=4 54=2 38=3 44=129410 847=1014 14=0 151=0 6=0
+recebe 35=D 11=KM-S-15901-1 38=3 54=2 847=1031
+envia @ER 11=KM-S-15901-1 37=dsa.15901.S 150=F 39=2 54=2 38=3 44=129745 847=1031 32=3 31=129795 14=3 151=0 6=129795
+evento ZERADA operacao_id=15901 origem=GESTOR pnl_pts=-645
+saude posicao=0 parada.modo=BLOQUEAR

@@ -1,0 +1,50 @@
+cenario 152 F4 (E3): a Flexscan aceita a edição da stop sem mudar a quantidade (o qtty do PUT ignorado): a ponte entrega a qtd da corretora, o motor alerta PROTECAO_QTD_DIVERGENTE, cancela a stop de 1 e recria com a posição (3); a posição nunca fica com a stop menor sem alerta
+hora 2026-12-08 10:20:00
+# SPEC-TECNICA-F4-QTD-N §5 (E3). A suposição da ponte (o qtty do PUT é a quantidade total, como o 38
+# do FIX) ainda não foi vista na Flexscan real (SIM-2); este roteiro cobre o contrário.
+config FLEXSCAN_URL=falso
+config FLEXSCAN_CONFIRMAR_FILL=0
+config LIMITE_POSICAO_MAX=3
+config LIMITE_QTD_ORDEM=3
+config LIMITE_MENSAGENS_MIN=1000
+usuario 8 hml {"Robo":{"CORSeqId":88,"CCONroConta":"S-1117150"}}
+habilita 8 conectores=flexscan
+
+executa INICIO
+
+entrada 15201 C qtd=3 uid=8
+resposta aceito=true
+flx_recebe POST name=KM-E-15201-1 qtty=3 ordType=2 price=130020 id=>E1
+
+# 1º negócio de 1: a stop nasce com 1; daqui em diante a falsa ignora o qtty das edições dela
+flx_executa $E1 qtd=1 preco=130010
+flx_webhook $E1
+evento ENTRADA_EXECUTADA operacao_id=15201 qtd=1 qtd_total=1
+flx_recebe POST name=KM-P-15201-1 qtty=1 ordType=4 stopPrice=129510 price=129410 id=>P1
+evento PROTEGIDA operacao_id=15201 qtd=1 preco_stop=129510
+flx_ignora_qtty $P1
+
+# os outros 2: o PUT pede 3, a Flexscan aceita com 1
+flx_executa $E1 qtd=2 preco=130010
+flx_webhook $E1
+evento ENTRADA_EXECUTADA operacao_id=15201 qtd=2 qtd_total=3
+flx_recebe PUT id=$P1 qtty=3
+alerta_contem PROTECAO_QTD_DIVERGENTE "qtd 1, pedida 3"
+# o cancel da stop de 1 e a recriação com a posição
+flx_recebe DELETE id=$P1
+flx_ordem $P1 status=4 qtd=1
+flx_recebe POST qtty=3 ordType=4 stopPrice=129510 price=129410 id=>P2
+alerta_contem PROTECAO_RECRIADA "qtd divergente"
+evento PROTEGIDA operacao_id=15201 qtd=3 preco_stop=129510
+saude posicao=3
+flx_nada
+
+# a stop recriada executa: zera os 3
+preco bid=129400 ask=129405 preco=129410
+flx_executa $P2 preco=129410
+flx_webhook $P2
+evento SAIDA_EXECUTADA operacao_id=15201 qtd=3 preco=129410 origem=STOP_SERVIDOR
+evento ZERADA operacao_id=15201 origem=STOP_SERVIDOR
+saude posicao=0
+flx_nada
+nada

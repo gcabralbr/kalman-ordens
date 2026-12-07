@@ -1,0 +1,73 @@
+cenario 150 F4 (SPEC-TECNICA-F4-QTD-N §6.1): o qtd_max do Kalman no POST — com ele, qtd ≤ qtd_max nos dois ambientes e, no SIMULADOR, o LIMITE_QTD_ORDEM (padrão 1) e os limites da habilitação do uid (qtd e posição) não valem; sem ele, como antes; qtd_max < 1 é CAMPO_INVALIDO; o mesmo no /sinais
+hora 2026-12-08 10:00:00
+# Sem config LIMITE_QTD_ORDEM: o padrão do código (1), como na .53. O _comum.fix põe LIMITE_POSICAO_MAX=1
+# e LIMITE_MENSAGENS_MIN=10 (os roteiros antigos); aqui voltam aos padrões do código, os da .53.
+config LIMITE_POSICAO_MAX=200
+config LIMITE_MENSAGENS_MIN=3000
+config LIMITE_ENTRADAS_DIA=3000
+config ORDENS_AMBIENTE=
+config AMBIENTES_PERMITIDOS=SIM,REAL
+config FLEXSCAN_URL=falso
+config REAL_FLEXSCAN_URL=falso
+config LIMITE_INTERVALO_ENTRADAS_S=0
+config LIMITE_ENTRADAS_MIN=20
+config LIMITE_RECUSAS_PARADA=50
+config FLEXSCAN_CONTAS_HML=S-1117150,S-1117151
+# uid 8: habilitação padrão (0/0); uid 9: a "habilitação antiga" com qtd_max=1 e posicao_max=1
+usuario 8 hml {"Robo":{"Conector":"FLEXSCAN","CORSeqId":85,"CCONroConta":"S-1117150"}}
+habilita 8 conectores=flexscan
+usuario 9 hml {"Robo":{"Conector":"FLEXSCAN","CORSeqId":85,"CCONroConta":"S-1117151"}}
+habilita 9 qtd_max=1 posicao_max=1 conectores=flexscan
+# uid 12: aprovado no REAL
+usuario 12 prd {"Robo":{"Conector":"FLEXSCAN","CORSeqId":88,"CCONroConta":"715126"}}
+aprova 12
+
+preco ticker=WINZ26 bid=130000 ask=130005 preco=130000 status84=0 idade=100ms
+aguarda_logon
+avanca 3s
+alerta CONCILIACAO
+
+# --- 1. habilitação padrão + qtd_max 2: a entrada de 2 passa (o LIMITE_QTD_ORDEM=1 não vale)
+entrada 15001 C uid=8 qtd=2 qtd_max=2 ambiente=SIMULADOR
+resposta aceito=true
+flx_recebe POST name=KM-E-15001-1 account=S-1117150 qtty=2 ordType=2
+
+# --- 2. habilitação antiga (qtd_max=1, posicao_max=1) + qtd_max 2: passa sem mexer na habilitação
+entrada 15002 C uid=9 qtd=2 qtd_max=2 ambiente=SIMULADOR
+resposta aceito=true
+flx_recebe POST name=KM-E-15002-1 account=S-1117151 qtty=2 ordType=2
+
+# --- 3. o mesmo uid sem qtd_max: como antes (o LIMITE_QTD_ORDEM=1 recusa a de 2)
+entrada 15003 V uid=9 qtd=2 ambiente=SIMULADOR
+resposta aceito=false codigo=QTD_MAXIMA "motivo=~qtd 2 > 1"
+# e com qtd 1 sem qtd_max, a posição do uid (2 pendentes) passa do posicao_max=1 dele
+entrada 15004 V uid=9 ambiente=SIMULADOR
+resposta aceito=false codigo=POSICAO_MAXIMA "motivo=~uid 9"
+flx_nada
+
+# --- 4. acima do qtd_max, e o qtd_max inválido
+entrada 15005 V uid=8 qtd=3 qtd_max=2 ambiente=SIMULADOR
+resposta aceito=false codigo=QTD_MAXIMA "motivo=~qtd 3 > qtd_max 2"
+entrada 15006 V uid=8 qtd=1 qtd_max=0 ambiente=SIMULADOR
+resposta aceito=false codigo=CAMPO_INVALIDO "motivo=~qtd_max deve ser >= 1"
+entrada 15007 V uid=8 qtd=1 qtd_max=-1 ambiente=SIMULADOR
+resposta aceito=false codigo=CAMPO_INVALIDO "motivo=~qtd_max deve ser >= 1"
+entrada 15008 V uid=8 qtd=1 qtd_max=x ambiente=SIMULADOR
+resposta aceito=false codigo=CAMPO_INVALIDO
+flx_nada
+
+# --- 5. o /sinais com qtd_max no item de entrada (e=OP:LADO:UID:QTD:QTD_MAX)
+sinal S150 ambiente=SIMULADOR e=15009:V:8:2:2
+flx_recebe POST name=KM-E-15009-1 account=S-1117150 qtty=2 ordType=2
+
+# --- 6. o REAL: sem LIMITE_QTD_ORDEM (D7), mas o qtd_max do Kalman vale
+entrada 15010 C uid=12 qtd=3 qtd_max=2 ambiente=REAL
+resposta aceito=false codigo=QTD_MAXIMA "motivo=~qtd_max 2"
+entrada 15011 C uid=12 qtd=1 qtd_max=0 ambiente=REAL
+resposta aceito=false codigo=CAMPO_INVALIDO "motivo=~qtd_max deve ser >= 1"
+flx_nada
+entrada 15012 C uid=12 qtd=2 qtd_max=2 ambiente=REAL
+resposta aceito=true ambiente=REAL
+flx_ambiente REAL
+flx_recebe POST name=KM-E-15012-1 account=715126 qtty=2 ordType=2
+flx_nada

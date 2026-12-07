@@ -1,0 +1,74 @@
+cenario 161 F4 (E4): Flexscan, o stop furado com a stop de 3 já executada na B3 — a) toda, sem o serviço ver: o 403 "Finalizado" no DELETE, nenhum POST, a consulta traz os 3 e zera; b) 1 visto antes e os outros 2 sem ver: o mesmo, a consulta traz os 2 que faltavam; nenhuma venda a mais
+hora 2026-12-08 12:00:00
+# SPEC-TECNICA-F4-QTD-N §5 (E4); o 146 c) (v1.36.5 D2, v1.36.6) com N.
+config FLEXSCAN_URL=falso
+config LIMITE_INTERVALO_ENTRADAS_S=0
+config LIMITE_ENTRADAS_MIN=10
+config LIMITE_MENSAGENS_MIN=1000
+config LIMITE_ENTRADAS_DIA=100
+config LIMITE_RECUSAS_PARADA=50
+config LIMITE_PERDA_DIA_PTS=100000
+config LIMITE_POSICAO_MAX=3
+config LIMITE_QTD_ORDEM=3
+usuario 8 hml {"Robo":{"CORSeqId":88,"CCONroConta":"S-1117150"}}
+habilita 8 conectores=flexscan
+executa INICIO
+
+# --- a) a stop de 3 executa inteira na B3 sem o serviço ver
+entrada 16101 C qtd=3 uid=8
+resposta aceito=true
+flx_recebe POST name=KM-E-16101-1 qtty=3 ordType=2 price=130020 id=>E1
+flx_executa $E1 preco=130010
+flx_webhook $E1
+evento ENTRADA_EXECUTADA operacao_id=16101 qtd=3 qtd_total=3
+flx_recebe POST name=KM-P-16101-1 qtty=3 ordType=4 stopPrice=129510 price=129410 id=>P1
+evento PROTEGIDA operacao_id=16101 qtd=3
+preco bid=129395 ask=129400 preco=129400
+flx_falha 403 texto="order cannot be canceled because it is in the state: Finalizado"
+avanca 5100ms
+alerta STOP_FURADO
+flx_recebe DELETE id=$P1
+avanca 1s
+flx_nada
+flx_executa $P1 preco=129410
+avanca 6s
+evento SAIDA_EXECUTADA operacao_id=16101 qtd=3 preco=129410
+evento ZERADA operacao_id=16101
+conta_eventos SAIDA_EXECUTADA operacao_id=16101 = 1
+saude posicao=0 divergente=false
+avanca 6s
+flx_nada
+nada
+
+# --- b) 1 visto (webhook) e os outros 2 executam sem o serviço ver
+avanca 1m
+preco bid=130000 ask=130005 preco=130000
+entrada 16102 C qtd=3 uid=8
+resposta aceito=true
+flx_recebe POST name=KM-E-16102-1 qtty=3 ordType=2 price=130020 id=>E2
+flx_executa $E2 preco=130010
+flx_webhook $E2
+evento ENTRADA_EXECUTADA operacao_id=16102 qtd=3 qtd_total=3
+flx_recebe POST name=KM-P-16102-1 qtty=3 ordType=4 stopPrice=129510 price=129410 id=>P2
+evento PROTEGIDA operacao_id=16102 qtd=3
+preco bid=129450 ask=129455 preco=129455
+flx_executa $P2 qtd=1 preco=129450
+flx_webhook $P2
+evento SAIDA_EXECUTADA operacao_id=16102 qtd=1 preco=129450 origem=STOP_SERVIDOR
+saude posicao=2
+preco bid=129395 ask=129400 preco=129400
+flx_falha 403 texto="order cannot be canceled because it is in the state: Finalizado"
+avanca 5100ms
+alerta STOP_FURADO
+flx_recebe DELETE id=$P2
+avanca 1s
+flx_nada
+flx_executa $P2 qtd=2 preco=129410
+avanca 6s
+evento SAIDA_EXECUTADA operacao_id=16102 qtd=2 preco=129410
+evento ZERADA operacao_id=16102
+conta_eventos SAIDA_EXECUTADA operacao_id=16102 = 2
+saude posicao=0 divergente=false
+avanca 6s
+flx_nada
+nada

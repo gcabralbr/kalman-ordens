@@ -1,0 +1,35 @@
+cenario 155 F4 (E4): queda da sessão com a entrada de 3 viva; 2 executam durante a queda e o PnT não reenvia: o mass status (39=1, 14=2) recupera o fill parcial uma vez, a 1014 nasce com 2, o resto da entrada é cancelado no timeout e o ENTRADA_ENCERRADA sai com qtd_final=2
+hora 2026-12-08 10:50:00
+# SPEC-TECNICA-F4-QTD-N §5 (E4); o cenário 08 com N.
+config LIMITE_POSICAO_MAX=3
+config LIMITE_QTD_ORDEM=3
+config LIMITE_MENSAGENS_MIN=1000
+
+executa INICIO
+entrada 15501 C qtd=3
+resposta aceito=true
+recebe 35=D 11=KM-E-15501-1 38=3 44=130020 54=1 847=1031
+envia @ER 11=KM-E-15501-1 37=dsa.15501.E 150=0 39=0 54=1 38=3 44=130020 847=1031 14=0 151=3 6=0
+derruba_sessao
+alerta SESSAO_CAIU
+aguarda_logon
+alerta SESSAO_VOLTOU
+recebe 35=AF 585=9 1=12345 584=>MS
+envia @ER 11=KM-E-15501-1 37=dsa.15501.E 150=I 39=1 584=$MS 54=1 38=3 44=130020 847=1031 14=2 151=1 6=130015
+avanca 3s
+alerta CONCILIACAO
+evento ENTRADA_EXECUTADA operacao_id=15501 qtd=2 qtd_total=2
+conta_eventos ENTRADA_EXECUTADA operacao_id=15501 = 1
+# a 1014 de 2 e o cancel do resto da entrada (timeout), em qualquer ordem
+em_qualquer_ordem
+recebe 35=D 11=KM-P-15501-1 38=2 54=2 847=1014
+recebe 35=F 11=KM-E-15501-2 41=KM-E-15501-1 37=dsa.15501.E
+fim
+envia @ER 11=KM-P-15501-1 37=dsa.15501.P 150=0 39=0 54=2 38=2 44=129415 847=1014 14=0 151=2 6=0
+evento PROTEGIDA operacao_id=15501 qtd=2
+envia @ER 11=KM-E-15501-2 41=KM-E-15501-1 37=dsa.15501.E 150=4 39=4 54=1 38=3 44=130020 847=1031 14=2 151=0 6=130015
+avanca 8100ms
+evento ENTRADA_ENCERRADA operacao_id=15501 qtd_final=2 motivo=CANCELADA
+saude posicao=2 divergente=false parada=null
+conta_eventos ENTRADA_EXECUTADA operacao_id=15501 = 1
+nada

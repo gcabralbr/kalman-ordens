@@ -1,0 +1,71 @@
+cenario 151 F4 (E2): a 1014 de 3 dispara sozinha no PnT, executa 1 e para com o mercado entre o gatilho e o limite (a reserva não vale): o fill parcial recomeça o relógio do "disparou e nenhum fill chegou" e, sem fill novo em ESPERA_STOP_S, o STOP_FURADO cancela o resto e a 1031 sai de 2; e o parcial seguido de outro fill dentro do prazo não fura
+hora 2026-12-08 11:00:00
+# SPEC-TECNICA-F4-QTD-N §5 (E2). Até a F4, o relógio só recomeçava na saída por replace (v1.36.5 D1).
+# COMPRADO de 3 a 130010; a 1014 de 3 com gatilho 129510 e limite 129410.
+config LIMITE_POSICAO_MAX=3
+config LIMITE_QTD_ORDEM=3
+config LIMITE_INTERVALO_ENTRADAS_S=0
+config LIMITE_ENTRADAS_MIN=10
+config LIMITE_MENSAGENS_MIN=1000
+config LIMITE_ENTRADAS_DIA=100
+config LIMITE_RECUSAS_PARADA=50
+config LIMITE_PERDA_DIA_PTS=100000
+
+executa INICIO
+
+# --- a) disparo, fill de 1 e mais nada: 5 s depois do fill, o furo
+entrada 15101 C qtd=3
+resposta aceito=true
+recebe 35=D 11=KM-E-15101-1 38=3 44=130020 847=1031
+envia @ER 11=KM-E-15101-1 37=dsa.15101.E 150=F 39=2 54=1 38=3 44=130020 847=1031 32=3 31=130010 14=3 151=0 6=130010
+evento ENTRADA_EXECUTADA operacao_id=15101 qtd=3 qtd_total=3
+recebe 35=D 11=KM-P-15101-1 38=3 847=1014 20828=129510 20829=129410
+envia @ER 11=KM-P-15101-1 37=dsa.15101.P 150=0 39=0 54=2 38=3 44=129410 847=1014 14=0 151=3 6=0
+evento PROTEGIDA operacao_id=15101 qtd=3
+preco bid=129500 ask=129505 preco=129505
+envia @ER 11=KM-P-15101-1 41=KM-P-15101-1 37=dsa.15101.P 150=I 39=B 54=2 38=3 44=129410 847=1014 14=0 151=3 6=0 20807=3 20806=129410 58="[DSA-122] Waiting for sent orders to be cancelled, before sending Status=Finished. Remainning open qty: 3."
+evento PROTECAO_DISPARADA operacao_id=15101 qtd_enviada=3
+avanca 1s
+envia @ER 11=KM-P-15101-1 37=dsa.15101.P 150=F 39=1 54=2 38=3 44=129410 847=1014 32=1 31=129500 14=1 151=2 6=129500
+evento SAIDA_EXECUTADA operacao_id=15101 qtd=1 preco=129500 origem=STOP_SERVIDOR
+saude posicao=2
+# 5 s contados do fill (não do disparo): aos 4,9 s nada
+avanca 4900ms
+nada
+sem_alerta STOP_FURADO
+avanca 200ms
+alerta_contem STOP_FURADO "disparou no PnT"
+recebe 35=F 11=KM-P-15101-2 41=KM-P-15101-1 37=dsa.15101.P
+envia @ER 11=KM-P-15101-2 41=KM-P-15101-1 37=dsa.15101.P 150=4 39=4 54=2 38=3 44=129410 847=1014 14=1 151=0 6=129500
+recebe 35=D 11=KM-S-15101-1 38=2 54=2 847=1031
+envia @ER 11=KM-S-15101-1 37=dsa.15101.S 150=F 39=2 54=2 38=2 44=129450 847=1031 32=2 31=129495 14=2 151=0 6=129495
+evento SAIDA_EXECUTADA operacao_id=15101 qtd=2 preco=129495 origem=STOP_FURADO
+evento ZERADA operacao_id=15101 motivo=STOP_FURADO origem=STOP_FURADO
+saude posicao=0
+nada
+preco bid=130000 ask=130005 preco=130000
+
+# --- b) disparo, fill de 1 e, 3 s depois, o fill dos outros 2: sem furo
+avanca 1m
+entrada 15102 C qtd=3
+resposta aceito=true
+recebe 35=D 11=KM-E-15102-1 38=3 44=130020 847=1031
+envia @ER 11=KM-E-15102-1 37=dsa.15102.E 150=F 39=2 54=1 38=3 44=130020 847=1031 32=3 31=130010 14=3 151=0 6=130010
+evento ENTRADA_EXECUTADA operacao_id=15102 qtd=3 qtd_total=3
+recebe 35=D 11=KM-P-15102-1 38=3 847=1014 20828=129510 20829=129410
+envia @ER 11=KM-P-15102-1 37=dsa.15102.P 150=0 39=0 54=2 38=3 44=129410 847=1014 14=0 151=3 6=0
+evento PROTEGIDA operacao_id=15102 qtd=3
+preco bid=129500 ask=129505 preco=129505
+envia @ER 11=KM-P-15102-1 41=KM-P-15102-1 37=dsa.15102.P 150=I 39=B 54=2 38=3 44=129410 847=1014 14=0 151=3 6=0 20807=3 20806=129410 58="[DSA-122] Waiting for sent orders to be cancelled, before sending Status=Finished. Remainning open qty: 3."
+evento PROTECAO_DISPARADA operacao_id=15102 qtd_enviada=3
+avanca 4s
+envia @ER 11=KM-P-15102-1 37=dsa.15102.P 150=F 39=1 54=2 38=3 44=129410 847=1014 32=1 31=129500 14=1 151=2 6=129500
+evento SAIDA_EXECUTADA operacao_id=15102 qtd=1 origem=STOP_SERVIDOR
+avanca 3s
+envia @ER 11=KM-P-15102-1 37=dsa.15102.P 150=F 39=2 54=2 38=3 44=129410 847=1014 32=2 31=129495 14=3 151=0 6=129497
+evento SAIDA_EXECUTADA operacao_id=15102 qtd=2 origem=STOP_SERVIDOR
+evento ZERADA operacao_id=15102 origem=STOP_SERVIDOR
+saude posicao=0
+avanca 10s
+sem_alerta STOP_FURADO
+nada

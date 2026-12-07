@@ -82,6 +82,7 @@ type itemEntrada struct {
 	Qtd        *int   `json:"qtd"`
 	StopPts    *int64 `json:"stop_pts"`
 	Motivo     string `json:"motivo"`
+	QtdMax     *int   `json:"qtd_max"`
 }
 
 type itemSaida struct {
@@ -455,7 +456,7 @@ func pedidoDoItem(papel string, raw json.RawMessage, s PedidoSinal) (Pedido, err
 	if papel == "ENTRADA" {
 		var it itemEntrada
 		err := dec.Decode(&it)
-		p.OperacaoID, p.UID, p.Lado, p.Qtd, p.StopPts, p.Motivo = it.OperacaoID, it.UID, it.Lado, it.Qtd, it.StopPts, it.Motivo
+		p.OperacaoID, p.UID, p.Lado, p.Qtd, p.StopPts, p.Motivo, p.QtdMax = it.OperacaoID, it.UID, it.Lado, it.Qtd, it.StopPts, it.Motivo, it.QtdMax
 		if err != nil {
 			var meio itemEntrada
 			_ = json.Unmarshal(raw, &meio)

@@ -24,7 +24,8 @@ type CorretoraFlexscan struct {
 var reNomeCorretora = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,9}$`)
 
 // chavesCorretora: as chaves do conector que cada corretora tem (o sufixo depois de FLEXSCAN_).
-var chavesCorretora = []string{"URL", "USUARIO", "SENHA", "WEBHOOK_SEGREDO", "WEBHOOK_PREFIXO", "WEBHOOK_URL", "ESTADO_LOGIN"}
+// v1.37: WEBHOOK_ASSINATURA (REAL_FLEXSCAN_<NOME>_WEBHOOK_ASSINATURA; sem ela, desligada).
+var chavesCorretora = []string{"URL", "USUARIO", "SENHA", "WEBHOOK_SEGREDO", "WEBHOOK_PREFIXO", "WEBHOOK_URL", "ESTADO_LOGIN", "WEBHOOK_ASSINATURA"}
 
 // CorretorasFlexscan: REAL_FLEXSCAN_CORRETORAS conferida (nil = a ponte única). Lida da
 // configuração inteira (as chaves REAL_).

@@ -1,0 +1,37 @@
+cenario 158 F4 (E4): a saída do gestor com a entrada de 3 viva e 1 executado — o cancel da entrada e o da 1014; mais 1 da entrada chega antes do 150=4 (posição 2): a 1031 sai com a posição (2), não com o pedido do gestor (1) nem com a posição do pedido; ZERADA e ENTRADA_ENCERRADA qtd_final=2
+hora 2026-12-08 11:30:00
+# SPEC-TECNICA-F4-QTD-N §5 (E4). A saída é sempre da posição toda (saida.go: a qtd menor do gestor só vai ao log).
+config LIMITE_POSICAO_MAX=3
+config LIMITE_QTD_ORDEM=3
+config LIMITE_MENSAGENS_MIN=1000
+
+executa INICIO
+entrada 15801 C qtd=3
+resposta aceito=true
+recebe 35=D 11=KM-E-15801-1 38=3 44=130020 54=1 847=1031
+envia @ER 11=KM-E-15801-1 37=dsa.15801.E 150=0 39=0 54=1 38=3 44=130020 847=1031 14=0 151=3 6=0
+envia @ER 11=KM-E-15801-1 37=dsa.15801.E 150=F 39=1 54=1 38=3 44=130020 847=1031 32=1 31=130010 14=1 151=2 6=130010
+evento ENTRADA_EXECUTADA operacao_id=15801 qtd=1 qtd_total=1
+recebe 35=D 11=KM-P-15801-1 38=1 54=2 847=1014 20828=129510 20829=129410
+envia @ER 11=KM-P-15801-1 37=dsa.15801.P 150=0 39=0 54=2 38=1 44=129410 847=1014 14=0 151=1 6=0
+evento PROTEGIDA operacao_id=15801 qtd=1
+
+# o gestor pede a saída com qtd=1 (a executada que ele conhece)
+saida 15801 V SINAL_OPOSTO qtd=1
+resposta aceito=true
+recebe 35=F 11=KM-E-15801-2 41=KM-E-15801-1 37=dsa.15801.E
+recebe 35=F 11=KM-P-15801-2 41=KM-P-15801-1 37=dsa.15801.P
+# mais 1 da entrada antes do 150=4 dela: posição 2
+envia @ER 11=KM-E-15801-1 37=dsa.15801.E 150=F 39=1 54=1 38=3 44=130020 847=1031 32=1 31=130020 14=2 151=1 6=130015
+evento ENTRADA_EXECUTADA operacao_id=15801 qtd=1 qtd_total=2
+saude posicao=2
+envia @ER 11=KM-E-15801-2 41=KM-E-15801-1 37=dsa.15801.E 150=4 39=4 54=1 38=3 44=130020 847=1031 14=2 151=0 6=130015
+envia @ER 11=KM-P-15801-2 41=KM-P-15801-1 37=dsa.15801.P 150=4 39=4 54=2 38=1 44=129410 847=1014 14=0 151=0 6=0
+recebe 35=D 11=KM-S-15801-1 38=2 54=2 847=1031
+envia @ER 11=KM-S-15801-1 37=dsa.15801.S 150=F 39=2 54=2 38=2 44=129950 847=1031 32=2 31=130000 14=2 151=0 6=130000
+evento SAIDA_EXECUTADA operacao_id=15801 qtd=2 preco=130000 origem=GESTOR
+evento ZERADA operacao_id=15801 motivo=SINAL_OPOSTO origem=GESTOR pnl_pts=-30
+saude posicao=0
+avanca 8100ms
+evento ENTRADA_ENCERRADA operacao_id=15801 qtd_final=2
+nada

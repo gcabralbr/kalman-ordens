@@ -226,7 +226,8 @@ func (m *Motor) aplicarExecReport(op *operacao, o *ordem, msg pnt.Mensagem) {
 			m.protecaoAceita(op, o)
 		}
 	case "5":
-		m.replaceConfirmado(op, o, msg.Texto(11))
+		q38, _ := msg.Inteiro(38)
+		m.replaceConfirmado(op, o, msg.Texto(11), q38)
 	case "6":
 		// cancel pendente: o PnT recebeu o pedido; o 39=4 vem depois (na HML, ~5 s, v1.3 F2)
 		if o.pend == pendCancel && o.cancelPendenteEm.IsZero() {
@@ -426,10 +427,11 @@ func (m *Motor) aplicarFill(op *operacao, o *ordem, cum int, avg decimal.Decimal
 		metricas.EnvioAteFill.Observar(time.Since(o.envioReal).Seconds(), nomePapel(o.Papel))
 	}
 	o.QtdExec = cum
-	if o.Papel == dominio.Protecao && op.saidaRep != nil && !o.disparadaEm.IsZero() && cum < o.Qtd {
-		// v1.36.5 (D1, roteiro 143c): na saída por replace, o fill parcial da 1014 disparada recomeça o
-		// relógio do "disparou e nenhum fill chegou" (tickSaidaReplace): sem fill novo em ESPERA_STOP_S,
-		// o resto é cancelado e sai pela 1031 só da quantidade que falta
+	if o.Papel == dominio.Protecao && !o.disparadaEm.IsZero() && cum < o.Qtd {
+		// v1.36.5 (D1, roteiro 143c): o fill parcial da 1014 disparada recomeça o relógio do "disparou e
+		// nenhum fill chegou": sem fill novo em ESPERA_STOP_S, o resto é cancelado e sai pela 1031 só da
+		// quantidade que falta. F4 (E2, roteiro 151): também fora da saída por replace (verificarFuro), a
+		// stop do servidor que executou parte e parou
 		o.disparadaEm, o.qtdNoDisparo = m.agora(), cum
 	}
 	if m.agregado.valido {
@@ -524,13 +526,23 @@ func (m *Motor) fillEntrada(op *operacao, o *ordem, delta int, px decimal.Decima
 	m.ajustarProtecao(op)
 }
 
-func (m *Motor) replaceConfirmado(op *operacao, o *ordem, clNovo string) {
+// qtdER: a 38 do 150=5 (0 = ausente). F4 (E3): na Flexscan, a stop aceita com outra qtd que a pedida
+// (a corretora ignorou o qtty do PUT) fica com a qtd da corretora e é cancelada e recriada com a posição.
+func (m *Motor) replaceConfirmado(op *operacao, o *ordem, clNovo string, qtdER int) {
 	if clNovo != "" {
 		o.ClOrdAtual = clNovo
 		m.porClOrd[clNovo] = o
 	}
 	qtdAntes, stopAntes, limAntes := o.Qtd, o.Stop, o.StopLim
 	origemPend := o.origemPend
+	qtdDivergente := o.pend == pendReplace && o.Papel == dominio.Protecao && op.conector() == dominio.ConectorFlexscan &&
+		qtdER > 0 && qtdER != o.qtdPend
+	if qtdDivergente {
+		m.al.Emitir("PROTECAO_QTD_DIVERGENTE", chaveOp("PROTECAO_QTD_DIVERGENTE", op),
+			fmt.Sprintf("stop %s aceita pela %s com qtd %d, pedida %d (posição %d): cancelando e recriando, operação %d",
+				o.ClOrdAtual, op.corretora(), qtdER, o.qtdPend, op.posicao(), op.OperacaoID), op.OperacaoID)
+		o.qtdPend = qtdER
+	}
 	if o.pend == pendReplace {
 		o.Qtd = o.qtdPend
 		if o.precoPend != 0 {
@@ -543,6 +555,14 @@ func (m *Motor) replaceConfirmado(op *operacao, o *ordem, clNovo string) {
 	cancelarDepois := o.cancelarApos
 	o.cancelarApos = false
 	limparPendencia(o)
+	if qtdDivergente && !cancelarDepois && !op.saidaAposReplace && op.saidaRep == nil && !op.Estado.Saindo() && !op.Estado.Final() {
+		// a stop com menos (ou mais) contratos que a posição não fica: o cancel e a recriação da P8
+		// (ordemEncerrada → falhaProtecao), como a 1014 em erro
+		o.canceladaPorErro, o.canceladaPorQtd = true, true
+		m.salvarOrdem(o)
+		m.cancelar(o)
+		return
+	}
 	if o.Papel == dominio.Protecao && op.saidaRep != nil {
 		// v1.11: o replace de saída (gatilho além do preço) não é ajuste nem proteção nova
 		m.replaceDeSaidaConfirmado(op)
@@ -615,6 +635,9 @@ func (m *Motor) ordemEncerrada(op *operacao, o *ordem, motivo string) {
 			if o.canceladaPorErro {
 				// cancelada por nós porque ficou em erro (F14): proteção ausente, mesma regra
 				causa = "1014 em estado de erro na " + op.corretora() + ", cancelada"
+			}
+			if o.canceladaPorQtd {
+				causa = "stop com a qtd divergente na " + op.corretora() + ", cancelada"
 			}
 			slog.Warn("1014 encerrada com posição aberta: recriando", "op", op.OperacaoID, "motivo", causa, "clordid", o.ClOrdAtual)
 			m.mudar(op, dominio.PosicionadaSemProtecao)

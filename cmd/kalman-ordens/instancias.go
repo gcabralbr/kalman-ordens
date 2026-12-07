@@ -126,7 +126,7 @@ func planejarInstancias(cfg config.Config, amb config.Ambientes) ([]*instancia, 
 			}
 			in.corretoras = crs
 			for _, cr := range crs {
-				if _, err := flexscan.AgendaDe(c.VisaoCorretora(cr)); err != nil {
+				if err := flexscan.ConferirConfig(c.VisaoCorretora(cr)); err != nil {
 					return nil, err
 				}
 			}
@@ -158,7 +158,7 @@ func planejarInstancias(cfg config.Config, amb config.Ambientes) ([]*instancia, 
 			if c.Texto("FLEXSCAN_USUARIO", "") == "" || c.Texto("FLEXSCAN_SENHA", "") == "" {
 				return nil, fmt.Errorf("%s sem %s/%s", k("FLEXSCAN_URL"), k("FLEXSCAN_USUARIO"), k("FLEXSCAN_SENHA"))
 			}
-			if _, err := flexscan.AgendaDe(c); err != nil {
+			if err := flexscan.ConferirConfig(c); err != nil {
 				return nil, err // v1.28: a janela da Flexscan com formato errado não sobe
 			}
 		}
@@ -179,6 +179,12 @@ func montarInstancias(lista []*instancia, cfg config.Config, amb config.Ambiente
 		}
 		f := preco.NovaHTTP(url, cfg.Texto("PRECOS_ATIVO", "WINFUT"), rel)
 		f.ComSaude(saude)
+		// v1.37 (hmac-webhook, item b): a URL do /saude da fonte que não responde avisa na partida (o
+		// motivo do FONTE_DEGRADADA sairia "sem resposta" o dia todo, como o 9096 de 28/10 a 26/11)
+		if ok, res := f.ConferirSaude(); !ok {
+			slog.Warn("AVISO: o /saude da fonte de preço não respondeu na partida: o FONTE_DEGRADADA vai dizer só isso; confira PRECOS_SAUDE_URL*",
+				"saude_url", preco.SemEsquema(saude), "resultado", res, "fonte", url)
+		}
 		f.Iniciar(200 * time.Millisecond)
 		fontes[k] = f
 		out.fontes = append(out.fontes, f)

@@ -54,6 +54,9 @@ func (m *Motor) pedirEntrada(p Pedido) (Resposta, *recusa) {
 	if p.Qtd == nil || *p.Qtd <= 0 {
 		return nil, simples("CAMPO_INVALIDO", "qtd inválida")
 	}
+	if p.QtdMax != nil && *p.QtdMax < 1 {
+		return nil, simples("CAMPO_INVALIDO", "qtd_max deve ser >= 1")
+	}
 	if p.StopPts == nil || *p.StopPts <= 0 {
 		return nil, simples("SEM_STOP", "stop_pts ausente na ENTRADA: sem stop, não há ordem")
 	}
@@ -126,7 +129,7 @@ func (m *Motor) pedirEntrada(p Pedido) (Resposta, *recusa) {
 		m.al.Emitir("SIMBOLO_INVALIDO", "", fmt.Sprintf("ticker do marketdata %q não é um contrato de WIN: entrada recusada", l.Ticker), 0)
 		return nil, simples("SIMBOLO_INVALIDO", fmt.Sprintf("ticker do marketdata %q não é um contrato de WIN", l.Ticker))
 	}
-	if r := m.verificarLimites(*p.Qtd, l, hab, *p.UID, lado, p.modulo()); r != nil {
+	if r := m.verificarLimites(*p.Qtd, p.QtdMax, l, hab, *p.UID, lado, p.modulo()); r != nil {
 		return nil, r
 	}
 	if r := m.verificarPrecoEntrada(l); r != nil {
@@ -366,18 +369,24 @@ func (m *Motor) recusaOperacaoAberta(uid int) *recusa {
 	return simples(recusaOperacaoAberta, texto)
 }
 
-func (m *Motor) verificarLimites(qtd int, l preco.Leitura, hab dominio.Habilitacao, uid int, lado dominio.Lado, modulo string) *recusa {
+// qtdMax (F4 §6.1): o teto do cliente, quando veio no pedido. Vale nos dois ambientes (antes do
+// retorno do D7) e, no SIMULADOR, substitui o LIMITE_QTD_ORDEM e os limites do uid (qtd e posição):
+// a habilitação antiga não trava a qtd que o Kalman decidiu. O LIMITE_POSICAO_MAX da instância fica.
+func (m *Motor) verificarLimites(qtd int, qtdMax *int, l preco.Leitura, hab dominio.Habilitacao, uid int, lado dominio.Lado, modulo string) *recusa {
 	agora := m.agora()
 	h := m.horaDoDia()
 	if h < m.p.JanelaInicio || h >= m.p.JanelaFim {
 		return limite("FORA_JANELA", "fora da janela de entradas")
+	}
+	if qtdMax != nil && qtd > *qtdMax {
+		return limite("QTD_MAXIMA", fmt.Sprintf("qtd %d > qtd_max %d do cliente", qtd, *qtdMax))
 	}
 	if m.amb == dominio.AmbienteReal {
 		// v1.36 §2 (D7): no REAL, sem limites de negócio nem de estratégia; ficam as mensagens por
 		// minuto, as 50 recusas e uma operação aberta por uid
 		return m.limiteMensagens(agora)
 	}
-	if qtd > m.p.QtdMaxOrdem {
+	if qtdMax == nil && qtd > m.p.QtdMaxOrdem {
 		return limite("QTD_MAXIMA", fmt.Sprintf("qtd %d > %d", qtd, m.p.QtdMaxOrdem))
 	}
 	comprometido := m.comprometidoTotal()
@@ -385,10 +394,10 @@ func (m *Motor) verificarLimites(qtd int, l preco.Leitura, hab dominio.Habilitac
 		return limite("POSICAO_MAXIMA", fmt.Sprintf("posição + entradas pendentes = %d, máximo %d", comprometido, m.p.PosicaoMax))
 	}
 	// limites do uid (v1.2 U5): valem junto com os globais
-	if hab.QtdMaxOrdem > 0 && qtd > hab.QtdMaxOrdem {
+	if qtdMax == nil && hab.QtdMaxOrdem > 0 && qtd > hab.QtdMaxOrdem {
 		return limite("QTD_MAXIMA", fmt.Sprintf("qtd %d > %d (limite do uid %d)", qtd, hab.QtdMaxOrdem, uid))
 	}
-	if hab.PosicaoMax > 0 {
+	if qtdMax == nil && hab.PosicaoMax > 0 {
 		doUID := m.comprometidoDoUID(uid)
 		if doUID+qtd > hab.PosicaoMax {
 			return limite("POSICAO_MAXIMA", fmt.Sprintf("posição + entradas pendentes do uid %d = %d, máximo %d", uid, doUID, hab.PosicaoMax))

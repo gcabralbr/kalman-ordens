@@ -194,10 +194,25 @@ func (m *Motor) observarTravado(f preco.Fonte, e *estadoFonte, motivo string, ag
 }
 
 // saudeFonte: o bloco "fonte" do /saude.
-func (m *Motor) saudeFonte() map[string]any { return m.saudeFonteDe(&m.fonte) }
+func (m *Motor) saudeFonte() map[string]any {
+	return comSaudeDaFonte(m.saudeFonteDe(&m.fonte), m.precos)
+}
 
 // saudeFonteFlx: o mesmo bloco para a fonte própria da Flexscan.
-func (m *Motor) saudeFonteFlx() map[string]any { return m.saudeFonteDe(&m.fonteFlx) }
+func (m *Motor) saudeFonteFlx() map[string]any {
+	return comSaudeDaFonte(m.saudeFonteDe(&m.fonteFlx), m.precosFlx)
+}
+
+// comSaudeDaFonte (v1.37, hmac-webhook item c): a saude_url da fonte (PRECOS_SAUDE_URL*, host:porta/
+// rota) e o último resultado da leitura dela, quando a fonte tem /saude configurado.
+func comSaudeDaFonte(r map[string]any, f preco.Fonte) map[string]any {
+	if s, ok := f.(interface{ SaudeFonte() map[string]any }); ok {
+		for k, v := range s.SaudeFonte() {
+			r[k] = v
+		}
+	}
+	return r
+}
 
 func (m *Motor) saudeFonteDe(e *estadoFonte) map[string]any {
 	var desde, travadoDesde any

@@ -1,0 +1,29 @@
+cenario 157 F4 (E4): a entrada de 3 executa 1 e o PnT a expira (150=C 39=C, 14=1): a posição de 1 fica protegida pela 1014 de 1 e o ENTRADA_ENCERRADA sai depois de ESPERA_ENCERRAMENTO_S com qtd_final=1 e motivo EXPIRADA; nenhuma ordem a mais
+hora 2026-12-08 11:20:00
+# SPEC-TECNICA-F4-QTD-N §5 (E4). O cenário 02 cobre só a CANCELADA (o nosso timeout).
+config LIMITE_POSICAO_MAX=3
+config LIMITE_QTD_ORDEM=3
+config LIMITE_MENSAGENS_MIN=1000
+
+executa INICIO
+entrada 15701 C qtd=3
+resposta aceito=true
+recebe 35=D 11=KM-E-15701-1 38=3 44=130020 54=1 847=1031
+envia @ER 11=KM-E-15701-1 37=dsa.15701.E 150=0 39=0 54=1 38=3 44=130020 847=1031 14=0 151=3 6=0
+envia @ER 11=KM-E-15701-1 37=dsa.15701.E 150=F 39=1 54=1 38=3 44=130020 847=1031 32=1 31=130010 14=1 151=2 6=130010
+evento ENTRADA_EXECUTADA operacao_id=15701 qtd=1 qtd_total=1
+recebe 35=D 11=KM-P-15701-1 38=1 54=2 847=1014 20828=129510 20829=129410
+envia @ER 11=KM-P-15701-1 37=dsa.15701.P 150=0 39=0 54=2 38=1 44=129410 847=1014 14=0 151=1 6=0
+evento PROTEGIDA operacao_id=15701 qtd=1
+# o PnT expira o resto antes do nosso timeout
+avanca 1s
+envia @ER 11=KM-E-15701-1 37=dsa.15701.E 150=C 39=C 54=1 38=3 44=130020 847=1031 14=1 151=0 6=130010
+avanca 7900ms
+sem_evento ENTRADA_ENCERRADA operacao_id=15701
+avanca 200ms
+evento ENTRADA_ENCERRADA operacao_id=15701 qtd_final=1 preco_medio=130010 motivo=EXPIRADA
+saude posicao=1 divergente=false
+# o timeout da entrada não manda cancel (ela já terminou); a 1014 de 1 fica
+nada
+avanca 10s
+nada

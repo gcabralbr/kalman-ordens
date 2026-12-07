@@ -65,6 +65,10 @@ func (m *Motor) ajustarProtecao(op *operacao) {
 		return
 	}
 	op.protecaoDesatualizada = false
+	// F4: a 38 do replace é a quantidade total da ordem (a já executada mais a que falta). Com a 1014
+	// executada em parte, o que ela ainda protege é a posição: total = executado + posição (o ajuste
+	// do stop numa 1014 de 3 com 1 executado vai com 3, não com 2)
+	qtd += p.QtdExec
 	if p.Qtd == qtd && p.Lado == lado && op.StopAjustado != 0 && abs64(stop-p.Stop) < m.p.AjusteDegrauMin {
 		return // ajuste menor que o degrau mínimo em relação ao que está no PnT (v1.4 K1)
 	}

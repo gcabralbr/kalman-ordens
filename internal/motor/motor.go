@@ -65,6 +65,10 @@ type Pedido struct {
 	Corretora string `json:"corretora,omitempty"`
 	// v1.31: o preço limite da ENTRADA da boleta (pontos, múltiplo do tick); sem ele, a agressiva
 	Preco *int64 `json:"preco,omitempty"`
+	// F4 (SPEC-TECNICA-F4-QTD-N §6.1): só na ENTRADA, o teto de contratos do cliente (no Kalman, o
+	// GESTAO_CONTRATOS_MAX_USUARIO vigente). Com ele, qtd ≤ qtd_max nos dois ambientes e o
+	// LIMITE_QTD_ORDEM e os limites do uid não valem; sem ele, como antes.
+	QtdMax *int `json:"qtd_max,omitempty"`
 }
 
 // Resposta é um objeto JSON.
@@ -127,6 +131,7 @@ type ordem struct {
 	erroTexto                         string
 	erroTratado                       bool
 	canceladaPorErro                  bool
+	canceladaPorQtd                   bool  // F4 (E3): a corretora aceitou a edição com outra qtd; cancela e recria (com canceladaPorErro)
 	decidirNoMass                     bool  // cancel da 1014 em erro rejeitado por outro motivo: o mass status decide (F17)
 	seq                               int64 // ordem de criação neste processo (0 = carregada do banco)
 	adiada                            bool  // entrada de um sinal aberto: sai quando ele fechar (v1.10 §6)
