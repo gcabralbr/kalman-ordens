@@ -5,8 +5,9 @@ Preparado em 07/12. **Data a combinar, depois das 14:30.** O George lê antes de
 
 - **Branch:** `f4-qtd-n` (worktree `../kalman-ordens-f4`), a partir da `hmac-webhook` (`0700e60`), que é a
   instalada (`c73fcccd543f`, 1ª etapa do HMAC). SPEC: `docs/SPEC-TECNICA-F4-QTD-N.md`.
-- **Binário:** `<HASH>` e sha256 `<SHA256>` (`dist/kalman-ordens` da worktree, `scripts/build.sh`).
-  Suíte completa em `<COMMIT>`: **<RESULTADO>** (`<LOG>`).
+- **Binário:** `4838edb5026f` e sha256 `08e4bcf79e75e442e8d63d89a054f87a2e2d6268004bf5f98b89202e0ab80c7b` (`dist/kalman-ordens` da worktree, `scripts/build.sh`).
+  Suíte completa em `4838edb`: **rc=0, todos os pacotes ok, com -race e MariaDB; internal/cenario 1072 s, 171 roteiros** (`var/suite-f4-20261207-143527.log, 07/12 14:35–14:55`). O commit
+  seguinte da branch só preenche este documento (o binário é o do `4838edb`). Sem migração nova.
 - **Pré-requisito:** a suíte completa (`-race`, memória e MariaDB) com `FIM rc=0` no commit final. Ela
   roda fora de 08:30–14:30.
 - **Quando:** depois da zeragem (14:30), com o REAL sem posição e o Kalman sem abrir entradas. É um
@@ -58,8 +59,8 @@ restart (§7). Sem banco.
 
 ```bash
 date; /opt/kalman-ordens/kalman-ordens versao               # c73fcccd543f (a 1ª etapa do HMAC)
-sha256sum /home/gammaquant/kalman-ordens-f4/dist/kalman-ordens   # <SHA256>
-/home/gammaquant/kalman-ordens-f4/dist/kalman-ordens versao        # <HASH>
+sha256sum /home/gammaquant/kalman-ordens-f4/dist/kalman-ordens   # 08e4bcf79e75e442e8d63d89a054f87a2e2d6268004bf5f98b89202e0ab80c7b
+/home/gammaquant/kalman-ordens-f4/dist/kalman-ordens versao        # 4838edb5026f
 curl -s 127.0.0.1:9092/saude | jq -c '{versao, ambientes_permitidos, criticos: .alertas_criticos,
   pos: [.ambientes[] | .posicao], div: [.ambientes[] | .divergente], vivas: [.ambientes[] | .ordens_vivas]}'
 #   posições 0; divergente false; criticos {}; vivas null
@@ -96,7 +97,7 @@ sudo stat -c '%a %U:%G' /etc/kalman-ordens/service.env.antes-f4 /etc/kalman-orde
 **U4**: o binário e o restart.
 ```bash
 sudo install -o root -g root -m 755 /home/gammaquant/kalman-ordens-f4/dist/kalman-ordens /opt/kalman-ordens/kalman-ordens
-/opt/kalman-ordens/kalman-ordens versao                      # <HASH>
+/opt/kalman-ordens/kalman-ordens versao                      # 4838edb5026f
 sudo systemctl restart kalman-ordens
 ```
 
@@ -105,11 +106,11 @@ Sem sudo, ~20 s depois:
 sleep 20; systemctl is-active kalman-ordens                  # active
 systemctl show kalman-ordens -p NRestarts | cat              # NRestarts=0
 journalctl -u kalman-ordens --since '-1min' --no-pager | grep -E 'subindo|no ar|migra|flexscan: login|login recusado|concilia|AVISO|DIVERGENTE|PARADA|ERROR' | cut -c1-220
-#   "subindo" e "no ar" com <HASH>; "migrações: nenhuma pendente"; os logins de partida OK; as
+#   "subindo" e "no ar" com 4838edb5026f; "migrações: nenhuma pendente"; os logins de partida OK; as
 #   conciliações com 0 divergência e posição 0; nenhum DIVERGENTE, PARADA ou ERROR
 journalctl -u kalman-ordens --since '-1min' --no-pager | grep -c 'REAL_LIMITE_.* ignorada'   # 0 (antes, 5)
 curl -s 127.0.0.1:9092/saude | jq -c '{versao, criticos: .alertas_criticos, pos: [.ambientes[] | .posicao]}'
-#   versao <HASH>, criticos {}, posições 0
+#   versao 4838edb5026f, criticos {}, posições 0
 ```
 **No Telegram:** só as `CONCILIACAO` da partida e o aviso do vigia. Nenhum CRITICO.
 
@@ -142,8 +143,8 @@ o `PUT` da stop com `qtty` e a consulta mostrando a `quantity` nova (o SIM-2); n
 
 ## 5. Depois (eu)
 
-- o `instalado-migracoes.sh <HASH>` (sem migração nova);
-- a tag `instalado/AAAA-MM-DD-<HASH>`, o ESTADO e a memória;
+- o `instalado-migracoes.sh 4838edb5026f` (sem migração nova);
+- a tag `instalado/AAAA-MM-DD-4838edb5026f`, o ESTADO e a memória;
 - o aviso ao CC do Kalman (kalmanwin-8d): a F4 do lado dele pode começar no SIMULADOR Flexscan;
 - **sem merge no `main` ainda:** a `f4-qtd-n` está sobre a `hmac-webhook`, que só entra no `main` depois
   da 2ª etapa do HMAC (o REAL). As duas entram juntas, por decisão do George.
