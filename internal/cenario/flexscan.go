@@ -154,6 +154,10 @@ func (e *Executor) flexscan(p roteiro.Passo) error {
 		}
 		e.flx.RecusarEdicao(args[0], texto)
 		return nil
+	case "flx_ignora_qtty":
+		// F4 (E3): as edições aceitas da ordem não mudam a quantidade
+		e.flx.IgnorarQtty(args[0])
+		return nil
 	case "flx_cancela":
 		e.flx.Cancelar(args[0])
 		return nil

@@ -234,3 +234,38 @@ Kalman não pede a entrada; (d.b, nossa) o Kalman manda `qtd_max: 0` e o serviç
 teto do Kalman" (sem conferência de qtd; ficam as travas de posição).
 Referência do lado Kalman: `~/meus_scripts/KalmanWIN-f4/docs/SPEC-F4-QTD-N-KALMAN.md`
 (branch docs/spec-f4-qtd-n, febe442).
+
+## 8. Contrato (o que muda para o Kalman)
+
+- `POST /ordens` ENTRADA e item de entrada do `POST /sinais`: campo novo opcional **`qtd_max`** (inteiro).
+  - `qtd_max` < 1 ou não inteiro → `CAMPO_INVALIDO` ("qtd_max deve ser >= 1").
+  - `qtd > qtd_max` → `QTD_MAXIMA` ("qtd N > qtd_max M do cliente"), nos dois ambientes, depois da janela
+    de entradas e antes do retorno do D7. Conta para a Parada das recusas como os outros limites.
+  - Com `qtd_max`, no SIMULADOR, o `LIMITE_QTD_ORDEM` e os limites `qtd_max_ordem`/`posicao_max` da
+    habilitação do uid não valem; o `LIMITE_POSICAO_MAX` da instância vale.
+  - Sem `qtd_max`, nada muda.
+- O `/sinais` recusa campo desconhecido no item (`DisallowUnknownFields`), e o `/ordens` também: um
+  Kalman que mande `qtd_max` para um serviço antigo recebe `CAMPO_INVALIDO`. Por isso o serviço é
+  instalado antes do Kalman.
+- O `qtd_max` só vale na ENTRADA. No item de saída do `/sinais` ele é campo desconhecido.
+- A idempotência (C1) compara o corpo inteiro: o reenvio da mesma entrada precisa repetir o mesmo
+  `qtd_max`.
+- Alerta novo: `PROTECAO_QTD_DIVERGENTE` (Flexscan: a stop aceita com outra qtd; é seguido de
+  `PROTECAO_RECRIADA`).
+
+## 9. Implementação (07/12, branch f4-qtd-n)
+
+- E1: `motor.go` (`Pedido.QtdMax`), `sinais.go` (`itemEntrada.QtdMax`), `entrada.go` (validação e
+  `verificarLimites`). Roteiro 150.
+- E2: `recebe.go` (o relógio do furo recomeça a cada fill parcial da 1014 disparada, com ou sem a saída
+  por replace). Roteiro 151.
+- **E2b, achado ao escrever o 154:** `ajustarProtecao` fazia o replace da 1014 com `qtd = posição`.
+  Com a 1014 já executada em parte (1 de 3), o ajuste do stop (TRSP) saía com 38=2. Como a 38 é a
+  quantidade total, ficaria só 1 aberto para uma posição de 2. Agora vai com executado + posição
+  (`protecao.go`). Isso só acontece com N > 1. A saída já fazia assim (`saida.go`: `s.QtdExec + |pos|`).
+- E3: `flexscan/ponte.go` (na aceitação da edição vale a qtd do retrato; diferente → aviso no tráfego);
+  `motor/recebe.go` (`replaceConfirmado` com a 38: na Flexscan, diferente da pedida → alerta, cancel com
+  `canceladaPorQtd` e recriação pela P8); `flexscan/falso` (`IgnorarQtty`, verbo `flx_ignora_qtty`).
+  Teste de unidade `internal/flexscan/edicao_qtd_test.go`. Roteiro 152.
+- E4: roteiros 153–161. O executor ganhou `qtd_max=` no `entrada` e `e=OP:LADO:UID:QTD:QTD_MAX` no `sinal`.
+- `deploy/service.env.example`: sem as `REAL_LIMITE_*`.

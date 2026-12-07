@@ -1099,13 +1099,20 @@ func (e *Executor) pedido(p roteiro.Passo) error {
 			b[k] = v
 		case "preco":
 			b["preco"], _ = strconv.Atoi(v)
+		case "qtd_max":
+			// F4: o teto do cliente (inteiro; "x" manda texto, para o CAMPO_INVALIDO)
+			if n, err := strconv.Atoi(v); err == nil {
+				b["qtd_max"] = n
+			} else {
+				b["qtd_max"] = v
+			}
 		}
 	}
 	j, _ := json.Marshal(b)
 	return e.http("POST", "/ordens", string(j))
 }
 
-// sinal: sinal ID [parte=N] [partes=N] [modulo=M] [ts=T] e=OP:C|V[:UID] ... s=OP:C|V:MOTIVO[:UID]
+// sinal: sinal ID [parte=N] [partes=N] [modulo=M] [ts=T] e=OP:C|V[:UID[:QTD[:QTD_MAX]]] ... s=OP:C|V:MOTIVO[:UID]
 // ... → POST /sinais (v1.10 §6). Entrada: qtd 1, stop_pts 500, motivo SINAL; uid 7 se ausente.
 // ts_decisao = hora do relógio no primeiro envio do sinal e o mesmo nos reenvios.
 func (e *Executor) sinal(p roteiro.Passo) error {
@@ -1134,6 +1141,13 @@ func (e *Executor) sinal(p roteiro.Passo) error {
 				it["qtd"], it["stop_pts"], it["motivo"] = 1, 500, "SINAL"
 				if len(c) > 2 {
 					it["uid"], _ = strconv.Atoi(c[2])
+				}
+				// F4: e=OP:LADO:UID:QTD:QTD_MAX
+				if len(c) > 3 {
+					it["qtd"], _ = strconv.Atoi(c[3])
+				}
+				if len(c) > 4 {
+					it["qtd_max"], _ = strconv.Atoi(c[4])
 				}
 				entradas = append(entradas, it)
 			} else {

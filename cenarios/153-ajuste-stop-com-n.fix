@@ -1,0 +1,61 @@
+cenario 153 F4 (E4): o ajuste do stop com N contratos e durante a entrada parcial (PnT) — o 35=G do ajuste sai com a qtd da 1014; o fill que chega com o ajuste pendente espera o 39=5 e o replace de qtd seguinte mantém o gatilho ajustado; o ajuste com a 1014 de 3; a stop executa os 3 em dois fills
+hora 2026-12-08 10:30:00
+# SPEC-TECNICA-F4-QTD-N §5 (E4). Entrada de 3 em três fills; a 1014 nasce com 1 e vai a 2 e a 3.
+config LIMITE_POSICAO_MAX=3
+config LIMITE_QTD_ORDEM=3
+config LIMITE_MENSAGENS_MIN=1000
+
+executa INICIO
+
+entrada 15301 C qtd=3
+resposta aceito=true
+recebe 35=D 11=KM-E-15301-1 38=3 44=130020 54=1 847=1031
+envia @ER 11=KM-E-15301-1 37=dsa.15301.E 150=0 39=0 54=1 38=3 44=130020 847=1031 14=0 151=3 6=0
+envia @ER 11=KM-E-15301-1 37=dsa.15301.E 150=F 39=1 54=1 38=3 44=130020 847=1031 32=1 31=130010 14=1 151=2 6=130010
+evento ENTRADA_EXECUTADA operacao_id=15301 qtd=1 qtd_total=1
+recebe 35=D 11=KM-P-15301-1 38=1 54=2 847=1014 20828=129510 20829=129410
+envia @ER 11=KM-P-15301-1 37=dsa.15301.P 150=0 39=0 54=2 38=1 44=129410 847=1014 14=0 151=1 6=0
+evento PROTEGIDA operacao_id=15301 qtd=1 preco_stop=129510
+
+# --- o ajuste (TRSP) com a entrada ainda parcial: o 35=G de 1 com o gatilho novo
+stop 15301 preco=129800
+resposta aceito=true situacao=ENVIADO preco_stop=129800 preco_limite=129700
+recebe 35=G 11=KM-P-15301-2 41=KM-P-15301-1 37=dsa.15301.P 38=1 44=129700 54=2 847=1014 20828=129800 20829=129700
+# o 2º fill com o ajuste pendente: um pedido por vez, nada sai agora
+envia @ER 11=KM-E-15301-1 37=dsa.15301.E 150=F 39=1 54=1 38=3 44=130020 847=1031 32=1 31=130020 14=2 151=1 6=130015
+evento ENTRADA_EXECUTADA operacao_id=15301 qtd=1 qtd_total=2
+nada
+envia @ER 11=KM-P-15301-2 41=KM-P-15301-1 37=dsa.15301.P 150=5 39=5 54=2 38=1 44=129700 847=1014 14=0 151=1 6=0 20828=129800 20829=129700
+evento PROTECAO_AJUSTADA operacao_id=15301 preco_stop=129800 preco_limite=129700 qtd=1
+# com o 39=5, o replace de qtd: 2, com o gatilho ajustado (não o do médio)
+recebe 35=G 11=KM-P-15301-3 41=KM-P-15301-2 37=dsa.15301.P 38=2 44=129700 54=2 847=1014 20828=129800 20829=129700
+envia @ER 11=KM-P-15301-3 41=KM-P-15301-2 37=dsa.15301.P 150=5 39=5 54=2 38=2 44=129700 847=1014 14=0 151=2 6=0 20828=129800 20829=129700
+evento PROTEGIDA operacao_id=15301 qtd=2 preco_stop=129800 preco_limite=129700
+
+# --- o 3º fill completa a entrada: a 1014 vai a 3, ainda com o ajustado
+envia @ER 11=KM-E-15301-1 37=dsa.15301.E 150=F 39=2 54=1 38=3 44=130020 847=1031 32=1 31=130010 14=3 151=0 6=130013.33
+evento ENTRADA_EXECUTADA operacao_id=15301 qtd=1 qtd_total=3
+evento ENTRADA_ENCERRADA operacao_id=15301 qtd_final=3
+recebe 35=G 11=KM-P-15301-4 41=KM-P-15301-3 37=dsa.15301.P 38=3 44=129700 54=2 847=1014 20828=129800 20829=129700
+envia @ER 11=KM-P-15301-4 41=KM-P-15301-3 37=dsa.15301.P 150=5 39=5 54=2 38=3 44=129700 847=1014 14=0 151=3 6=0 20828=129800 20829=129700
+evento PROTEGIDA operacao_id=15301 qtd=3 preco_stop=129800
+saude posicao=3
+
+# --- o ajuste com a 1014 de 3: o 35=G sai com 38=3
+stop 15301 preco=129900
+resposta aceito=true situacao=ENVIADO preco_stop=129900 preco_limite=129800
+recebe 35=G 11=KM-P-15301-5 41=KM-P-15301-4 37=dsa.15301.P 38=3 44=129800 54=2 847=1014 20828=129900 20829=129800
+envia @ER 11=KM-P-15301-5 41=KM-P-15301-4 37=dsa.15301.P 150=5 39=5 54=2 38=3 44=129800 847=1014 14=0 151=3 6=0 20828=129900 20829=129800
+evento PROTECAO_AJUSTADA operacao_id=15301 preco_stop=129900 preco_stop_anterior=129800 qtd=3
+nada
+
+# --- a stop executa os 3 em dois fills (STOP_SERVIDOR)
+preco bid=129880 ask=129885 preco=129885
+envia @ER 11=KM-P-15301-5 37=dsa.15301.P 150=F 39=1 54=2 38=3 44=129800 847=1014 32=2 31=129880 14=2 151=1 6=129880
+evento SAIDA_EXECUTADA operacao_id=15301 qtd=2 preco=129880 origem=STOP_SERVIDOR
+saude posicao=1
+envia @ER 11=KM-P-15301-5 37=dsa.15301.P 150=F 39=2 54=2 38=3 44=129800 847=1014 32=1 31=129875 14=3 151=0 6=129878.33
+evento SAIDA_EXECUTADA operacao_id=15301 qtd=1 preco=129875 origem=STOP_SERVIDOR
+evento ZERADA operacao_id=15301 origem=STOP_SERVIDOR
+saude posicao=0
+nada

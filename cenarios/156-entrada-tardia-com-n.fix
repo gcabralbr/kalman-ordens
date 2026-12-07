@@ -1,0 +1,35 @@
+cenario 156 F4 (E4): a entrada de 3 sem fill é cancelada no timeout e encerra com 0; depois da espera de encerramento chega um fill tardio de 2 — ENTRADA_TARDIA: a 1014 de 2, o cancel dela e a saída de 2, ZERADA origem ENTRADA_TARDIA; a operação nunca reabre
+hora 2026-12-08 11:10:00
+# SPEC-TECNICA-F4-QTD-N §5 (E4); o cenário 04 com N.
+config LIMITE_POSICAO_MAX=3
+config LIMITE_QTD_ORDEM=3
+config LIMITE_MENSAGENS_MIN=1000
+
+executa INICIO
+entrada 15601 C qtd=3
+resposta aceito=true
+recebe 35=D 11=KM-E-15601-1 38=3 44=130020 54=1 847=1031
+envia @ER 11=KM-E-15601-1 37=dsa.15601 150=0 39=0 54=1 38=3 44=130020 847=1031 14=0 151=3 6=0
+avanca 3s
+recebe 35=F 11=KM-E-15601-2 41=KM-E-15601-1 37=dsa.15601 38=3 54=1
+envia @ER 11=KM-E-15601-2 41=KM-E-15601-1 37=dsa.15601 150=4 39=4 54=1 38=3 44=130020 847=1031 14=0 151=0 6=0
+avanca 8100ms
+evento ENTRADA_ENCERRADA operacao_id=15601 qtd_final=0 motivo=CANCELADA
+saude posicao=0
+nada
+
+# fill tardio de 2 (o PnT entrega depois de dar a ordem por encerrada)
+envia @ER 11=KM-E-15601-2 37=dsa.15601 150=F 39=1 54=1 38=3 44=130020 847=1031 32=2 31=130010 14=2 151=0 6=130010 58="Received RealExecReport when Order was already over. RealExecReport accepted."
+alerta ENTRADA_TARDIA
+evento ENTRADA_EXECUTADA operacao_id=15601 qtd=2 qtd_total=2 tardio=true
+recebe 35=D 11=KM-P-15601-1 38=2 54=2 847=1014 20828=129510 20829=129410
+envia @ER 11=KM-P-15601-1 37=dsa.15601.P 150=0 39=0 54=2 38=2 44=129410 847=1014 14=0 151=2 6=0
+recebe 35=F 11=KM-P-15601-2 41=KM-P-15601-1 37=dsa.15601.P
+envia @ER 11=KM-P-15601-2 41=KM-P-15601-1 37=dsa.15601.P 150=4 39=4 54=2 38=2 44=129410 847=1014 14=0 151=0 6=0
+recebe 35=D 11=KM-S-15601-1 38=2 44=129950 54=2 847=1031
+envia @ER 11=KM-S-15601-1 37=dsa.15601.S 150=F 39=2 54=2 38=2 44=129950 847=1031 32=2 31=130000 14=2 151=0 6=130000
+evento SAIDA_EXECUTADA operacao_id=15601 qtd=2 preco=130000 origem=ENTRADA_TARDIA
+evento ZERADA operacao_id=15601 origem=ENTRADA_TARDIA pnl_pts=-20
+saude posicao=0
+sem_evento ENTRADA_ENCERRADA operacao_id=15601 qtd_final=2
+nada

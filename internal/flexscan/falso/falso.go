@@ -82,6 +82,7 @@ type Falso struct {
 	pedidos   []Pedido
 	falhas    []Falha
 	recusaPUT map[string]string // id → texto da próxima edição recusada
+	semQtty   map[string]bool   // F4 (E3): id → as edições aceitas ignoram o qtty (a qtd fica)
 	expTokenS int
 	logins    int
 	loginErro *Falha
@@ -105,7 +106,7 @@ type Falso struct {
 // Novo sobe a Flexscan falsa (httptest, porta livre).
 func Novo(usuario, senha string, agora func() time.Time) *Falso {
 	f := &Falso{Usuario: usuario, Senha: senha, ordens: map[string]*Ordem{}, tokens: map[string]time.Time{},
-		recusaPUT: map[string]string{}, expTokenS: 36000, espera: 4 * time.Second, agora: agora}
+		recusaPUT: map[string]string{}, semQtty: map[string]bool{}, expTokenS: 36000, espera: 4 * time.Second, agora: agora}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.servir))
 	return f
 }
@@ -226,6 +227,10 @@ func (f *Falso) Programar(fa Falha) { f.mu.Lock(); f.falhas = append(f.falhas, f
 
 // RecusarEdicao: a próxima edição da ordem é recusada como a razão 4 do apisim.
 func (f *Falso) RecusarEdicao(id, texto string) { f.mu.Lock(); f.recusaPUT[id] = texto; f.mu.Unlock() }
+
+// IgnorarQtty (F4, E3): daqui em diante as edições da ordem são aceitas sem mudar a quantidade (a
+// suposição a provar no SIMULADOR é a contrária: o qtty do PUT é a quantidade total).
+func (f *Falso) IgnorarQtty(id string) { f.mu.Lock(); f.semQtty[id] = true; f.mu.Unlock() }
 
 func (f *Falso) proximaFalha() *Falha {
 	if len(f.falhas) == 0 {
@@ -364,7 +369,7 @@ func (f *Falso) editar(id string, c map[string]any) {
 	if v, ok := c["stopPrice"]; ok {
 		o.Stop = atoi64(v)
 	}
-	if v, ok := c["qtty"]; ok {
+	if v, ok := c["qtty"]; ok && !f.semQtty[id] {
 		o.Qtd = atoi(v)
 	}
 	o.Status = "5"

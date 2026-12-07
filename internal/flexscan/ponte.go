@@ -1284,6 +1284,12 @@ func (p *Ponte) fundirLocked(o *ordemP, e Estado, origem string) ([]pnt.Mensagem
 			o.ativaDesde = time.Time{}
 			if pd.qtd > 0 {
 				o.qtd = pd.qtd
+				if e.Qtd > 0 && e.Qtd != pd.qtd {
+					// F4 (E3): aceita com outra qtd (o qtty do PUT ignorado): vale a da corretora, na 38
+					// do 150=5; o motor alerta PROTECAO_QTD_DIVERGENTE e recria a stop
+					av = append(av, p.avisoQtdDivergente(o, pd.qtd, e.Qtd))
+					o.qtd = e.Qtd
+				}
 			}
 			if !e.Preco.Equal(pd.preco) && e.Preco.IsPositive() {
 				av = append(av, p.avisoPrecoAjustado(o, pd.preco, e.Preco))
@@ -1387,6 +1393,16 @@ func (p *Ponte) avisoPrecoAjustado(o *ordemP, de, para decimal.Decimal) func(*Po
 		p.traf.linha(TrafegoPreco, "REC", -1, -1, nome, id, fmt.Sprintf("enviado %s efetivo %s", de, para))
 		p.ouv.Registrar(repo.EventoFIX{Direcao: "REC", MsgType: "FLX-PRECO", ClOrdID: nome, OrderID: id,
 			Texto: fmt.Sprintf("preço ajustado pela Flexscan: %s -> %s", de, para)})
+	}
+}
+
+func (p *Ponte) avisoQtdDivergente(o *ordemP, pedida, efetiva int) func(*Ponte) {
+	nome, id := o.nome, o.id
+	return func(p *Ponte) {
+		slog.Warn("flexscan: edição aceita com outra quantidade", "nome", nome, "pedida", pedida, "efetiva", efetiva)
+		p.traf.linha(TrafegoPreco, "REC", -1, -1, nome, id, fmt.Sprintf("qtd pedida %d efetiva %d", pedida, efetiva))
+		p.ouv.Registrar(repo.EventoFIX{Direcao: "REC", MsgType: "FLX-QTD", ClOrdID: nome, OrderID: id,
+			Texto: fmt.Sprintf("edição aceita pela Flexscan com outra quantidade: pedida %d, efetiva %d", pedida, efetiva)})
 	}
 }
 
