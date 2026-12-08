@@ -5,8 +5,8 @@ rodar. Os comandos com `sudo` são do George e estão numerados de **U1** a **U5
 
 - **Branch:** `perda-dia-sim` (worktree `../kalman-ordens-perda`), a partir do `main` (`a823c8c`), cujo
   código é o instalado (`4838edb5026f`, F4 + 1ª etapa do HMAC). SPEC: `docs/SPEC-TECNICA-PERDA-DIA-SIM.md`.
-- **Binário:** `<HASH>` e sha256 `<SHA256>` (`dist/kalman-ordens` da worktree, `scripts/build.sh`).
-  Suíte completa: `<SUITE>`. Sem migração nova.
+- **Binário:** `cf5fe7400332` e sha256 `5b8fc9d1ba12d27a06200dc53895e692dd29e82561f4844f85e5c901060a7282` (`dist/kalman-ordens` da worktree, `scripts/build.sh`).
+  Suíte completa: `**rc=0, todos os pacotes ok, com -race e MariaDB; internal/cenario 1104 s, 172 roteiros** (`var/suite-perda-20261208-143126.log`, 08/12 14:31–14:52, em `f1f528e`). O `cf5fe74` (o do binário) só muda este documento em relação ao `f1f528e`, e o commit seguinte só preenche hash e sha256`. Sem migração nova.
 - **Pré-requisitos:**
   1. **Todo uid com ordens no SIMULADOR tem limite diário no Kalman > 0** (decisão do George, 08/12,
      opção b): depois desta versão, o único controle de perda do SIMULADOR é o disjuntor D11 do Kalman,
@@ -66,8 +66,8 @@ restart (§7). Sem banco.
 
 ```bash
 date; /opt/kalman-ordens/kalman-ordens versao               # 4838edb5026f (a F4)
-sha256sum /home/gammaquant/kalman-ordens-perda/dist/kalman-ordens   # <SHA256>
-/home/gammaquant/kalman-ordens-perda/dist/kalman-ordens versao        # <HASH>
+sha256sum /home/gammaquant/kalman-ordens-perda/dist/kalman-ordens   # 5b8fc9d1ba12d27a06200dc53895e692dd29e82561f4844f85e5c901060a7282
+/home/gammaquant/kalman-ordens-perda/dist/kalman-ordens versao        # cf5fe7400332
 curl -s 127.0.0.1:9092/saude | jq -c '{versao, ambientes_permitidos, criticos: .alertas_criticos,
   pos: [.ambientes[] | .posicao], div: [.ambientes[] | .divergente], vivas: [.ambientes[] | .ordens_vivas],
   parada_sim: .ambientes.SIMULADOR.parada, parada_real: .ambientes.REAL.parada}'
@@ -123,7 +123,7 @@ que conta é o diff, a contagem e as permissões.)
 **U4**: o binário e o restart.
 ```bash
 sudo install -o root -g root -m 755 /home/gammaquant/kalman-ordens-perda/dist/kalman-ordens /opt/kalman-ordens/kalman-ordens
-/opt/kalman-ordens/kalman-ordens versao                      # <HASH>
+/opt/kalman-ordens/kalman-ordens versao                      # cf5fe7400332
 sudo systemctl restart kalman-ordens
 ```
 
@@ -132,11 +132,11 @@ Sem sudo, ~20 s depois:
 sleep 20; systemctl is-active kalman-ordens                  # active
 systemctl show kalman-ordens -p NRestarts | cat              # NRestarts=0
 journalctl -u kalman-ordens --since '-1min' --no-pager | grep -E 'subindo|no ar|migra|flexscan: login|login recusado|concilia|AVISO|DIVERGENTE|PARADA|ERROR' | cut -c1-220
-#   "subindo" e "no ar" com <HASH>; "migrações: nenhuma pendente"; os logins de partida OK; as
+#   "subindo" e "no ar" com cf5fe7400332; "migrações: nenhuma pendente"; os logins de partida OK; as
 #   conciliações com 0 divergência e posição 0; nenhum DIVERGENTE nem ERROR. A parada gravada do
 #   SIMULADOR pode aparecer como restaurada; nenhuma PARADA nova
 curl -s 127.0.0.1:9092/saude | jq -c '{versao, criticos: .alertas_criticos, pos: [.ambientes[] | .posicao], parada_sim: .ambientes.SIMULADOR.parada}'
-#   versao <HASH>, criticos {}, posições 0; parada_sim a mesma do §1 (o restart não a tira)
+#   versao cf5fe7400332, criticos {}, posições 0; parada_sim a mesma do §1 (o restart não a tira)
 ```
 **No Telegram:** só as `CONCILIACAO` da partida e o aviso do vigia. Nenhum CRITICO.
 
@@ -167,15 +167,15 @@ journalctl -u kalman-ordens --since '-1min' --no-pager | grep -E 'PARADA|perda d
 #   a retomada; nenhuma PARADA nova
 ```
 Se a parada voltar, a chave continua ativa em algum lugar (o U3 não pegou a linha, ou o binário não é o
-`<HASH>`): **não** rode o `retomar` em laço; me chame.
+`cf5fe7400332`): **não** rode o `retomar` em laço; me chame.
 
 **4.3 Em funcionamento**, num pregão: o Kalman com N contratos no SIMULADOR, sem `PARADA` por perda do
 dia e sem `PERDA_DIARIA`, com o disjuntor do Kalman por uid valendo.
 
 ## 5. Depois (eu)
 
-- o `instalado-migracoes.sh <HASH>` (sem migração nova);
-- a tag `instalado/AAAA-MM-DD-<HASH>`, o ESTADO e a memória;
+- o `instalado-migracoes.sh cf5fe7400332` (sem migração nova);
+- a tag `instalado/AAAA-MM-DD-cf5fe7400332`, o ESTADO e a memória;
 - o **merge da `perda-dia-sim` no `main`** (`--no-ff`, a regra de 07/12: tudo sai do `main`), com o
   código do `main` idêntico ao instalado;
 - o aviso ao CC do Kalman (kalmanwin-8d).
