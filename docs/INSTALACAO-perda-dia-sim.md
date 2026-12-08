@@ -6,7 +6,7 @@ rodar. Os comandos com `sudo` são do George e estão numerados de **U1** a **U5
 - **Branch:** `perda-dia-sim` (worktree `../kalman-ordens-perda`), a partir do `main` (`a823c8c`), cujo
   código é o instalado (`4838edb5026f`, F4 + 1ª etapa do HMAC). SPEC: `docs/SPEC-TECNICA-PERDA-DIA-SIM.md`.
 - **Binário:** `cf5fe7400332` e sha256 `5b8fc9d1ba12d27a06200dc53895e692dd29e82561f4844f85e5c901060a7282` (`dist/kalman-ordens` da worktree, `scripts/build.sh`).
-  Suíte completa: `**rc=0, todos os pacotes ok, com -race e MariaDB; internal/cenario 1104 s, 172 roteiros** (`var/suite-perda-20261208-143126.log`, 08/12 14:31–14:52, em `f1f528e`). O `cf5fe74` (o do binário) só muda este documento em relação ao `f1f528e`, e o commit seguinte só preenche hash e sha256`. Sem migração nova.
+  Suíte completa: **rc=0, todos os pacotes ok, com -race e MariaDB; internal/cenario 1104 s, 172 roteiros** (`var/suite-perda-20261208-143126.log`, 08/12 14:31–14:52, em `f1f528e`). O `cf5fe74` (o do binário) só muda este documento em relação ao `f1f528e`, e o commit seguinte só preenche hash e sha256. Sem migração nova.
 - **Pré-requisitos:**
   1. **Todo uid com ordens no SIMULADOR tem limite diário no Kalman > 0** (decisão do George, 08/12,
      opção b): depois desta versão, o único controle de perda do SIMULADOR é o disjuntor D11 do Kalman,
