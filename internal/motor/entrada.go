@@ -422,7 +422,11 @@ func (m *Motor) verificarLimites(qtd int, qtdMax *int, l preco.Leitura, hab domi
 		m.al.Emitir("LIMITE", "", fmt.Sprintf("limite de entradas por dia do módulo %s (%d)", modulo, n), 0)
 		return limite("ENTRADAS_POR_DIA", fmt.Sprintf("limite de entradas por dia do módulo %s (%d)", modulo, n))
 	}
-	// o resultado do dia usa a fonte de cada conector; l (a da entrada) pode ser a da Flexscan
+	// o resultado do dia usa a fonte de cada conector; l (a da entrada) pode ser a da Flexscan.
+	// SPEC-TECNICA-PERDA-DIA-SIM: com LIMITE_PERDA_DIA_PTS ≤ 0 (o padrão), sem PERDA_DIARIA
+	if m.p.PerdaDiaPts <= 0 {
+		return nil
+	}
 	if ultimo, ok := m.precoDoDiaFatia(m.lerPrecoDe(dominio.ConectorPnT)); ok {
 		r := m.resultadoDoDia(ultimo)
 		if r.LessThanOrEqual(decimal.NewFromInt(-m.p.PerdaDiaPts)) {

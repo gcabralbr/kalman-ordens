@@ -16,8 +16,8 @@ func TestTodosOsRoteirosLeem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cs) != 171 {
-		t.Fatalf("esperava 171 roteiros, li %d", len(cs))
+	if len(cs) != 172 {
+		t.Fatalf("esperava 172 roteiros, li %d", len(cs))
 	}
 	for _, c := range cs {
 		if len(c.Passos) == 0 {

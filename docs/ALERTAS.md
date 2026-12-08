@@ -19,7 +19,8 @@ depois de um restart, uma condição que continua sai mais uma vez.
 `INTERVALO_MINIMO`, `ENTRADAS_POR_MINUTO`, `ENTRADAS_POR_DIA`, `ENTRADAS_POR_MINUTO_UID`,
 `INTERVALO_MINIMO_UID`, `PERDA_DIARIA` (nem a Parada automática por perda) e `BOOK_DESCOLADO`. Ficam o
 `ORDENS_POR_MINUTO` (`LIMITE_MENSAGENS_MIN`), a Parada das 50 recusas e o `UID_COM_OPERACAO_ABERTA`.
-O SIMULADOR continua com todos.
+O SIMULADOR continua com todos, menos a perda do dia, que vem desligada (`LIMITE_PERDA_DIA_PTS` ≤ 0, o
+padrão; SPEC-TECNICA-PERDA-DIA-SIM) e só vale com a chave > 0 no env.
 
 ## Alertas
 
@@ -152,7 +153,7 @@ O SIMULADOR continua com todos.
 | `ENTRADAS_POR_DIA` | `LIMITE_ENTRADAS_DIA` entradas no dia (global) | sim | `LIMITE` |
 | `ENTRADAS_POR_MINUTO_UID` | o uid já teve `LIMITE_ENTRADAS_MIN_UID` entradas no último minuto (v1.10 L; não vale na virada de mão) | não | — |
 | `INTERVALO_MINIMO_UID` | menos de `LIMITE_INTERVALO_UID_S` desde a última entrada do uid no mesmo sentido (v1.10 L) | não | — |
-| `PERDA_DIARIA` | perda do dia atingida (e BLOQUEAR) | sim | `PARADA` |
+| `PERDA_DIARIA` | perda do dia atingida (e BLOQUEAR); só com `LIMITE_PERDA_DIA_PTS` > 0 (o padrão 0 = desligada) | sim | `PARADA` |
 | `SEM_PRECO` | sem resposta de preço, `{}`, 404, 400, ou falta preco (ou bid e ask juntos) | sim | — |
 | `LEILAO` | `status84 != 0` | sim | — |
 | `PRECO_VELHO` | `idade_seg > 3` | sim | — |

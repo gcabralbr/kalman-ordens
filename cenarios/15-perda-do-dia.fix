@@ -1,6 +1,6 @@
 cenario 15 Perda do dia atingida com posição aberta → BLOQUEAR, posição mantida com a 1014
 hora 2026-10-13 11:20:00
-# Limite reduzido para caber antes do stop: aberta = 129700 − 130010 = −310 ≤ −300.
+# Ligada pelo env (o padrão é 0 = desligada, SPEC-TECNICA-PERDA-DIA-SIM). Limite reduzido para caber antes do stop: aberta = 129700 − 130010 = −310 ≤ −300.
 config LIMITE_PERDA_DIA_PTS=300
 
 executa INICIO
