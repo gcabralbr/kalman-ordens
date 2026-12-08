@@ -8,9 +8,13 @@ rodar. Os comandos com `sudo` são do George e estão numerados de **U1** a **U5
 - **Binário:** `<HASH>` e sha256 `<SHA256>` (`dist/kalman-ordens` da worktree, `scripts/build.sh`).
   Suíte completa: `<SUITE>`. Sem migração nova.
 - **Pré-requisitos:**
-  1. **A conferência do CC do Kalman (kalmanwin-8d):** todo uid com ordens no SIMULADOR tem limite
-     diário configurado no Kalman, e o que o Kalman faz com o limite 0 ou vazio. Sem ela, a
-     instalação não segue: depois dela, o único controle de perda do SIMULADOR é o do Kalman.
+  1. **Todo uid com ordens no SIMULADOR tem limite diário no Kalman > 0** (decisão do George, 08/12,
+     opção b): depois desta versão, o único controle de perda do SIMULADOR é o disjuntor D11 do Kalman,
+     por uid. A conferência é passo obrigatório do §1, antes do restart, e barra a instalação. No
+     Kalman (kalmanwin-8d, 08/12): `KCVlrLimiteDia` vazio = R$ 1.000 (o padrão D11), **0 = sem
+     disjuntor** (o "sem limite" da tela), > 0 = o valor em R$ (realizado + aberto, por uid, já com N
+     contratos). Em 08/12 14:4x: 1450 R$ 250 e 5725 R$ 2.500, PASSA. A trava na tela (com o envio ligado
+     e limite 0, o Kalman não pede a entrada) fica para uma próxima versão do Kalman.
   2. A suíte completa (`-race`, memória e MariaDB) com `FIM rc=0` no commit do binário. Ela roda fora de
      08:30–14:30.
 - **Quando:** depois da zeragem (14:30), com o REAL sem posição e o Kalman sem abrir entradas. É um
@@ -73,8 +77,21 @@ sudo grep -nE '^[[:space:]]*#?[[:space:]]*LIMITE_PERDA_DIA_PTS' /etc/kalman-orde
 #   as linhas da chave, ativas e comentadas (o valor não é segredo). Anote se há uma ATIVA
 #   (sem "#" na frente): é ela que o U3 tira. Sem linha ativa, o U3 só confere.
 ```
-Se houver posição, ordem viva, crítico, DIVERGENTE ou parada no REAL, pare e me chame. Confirme também
-que o CC do Kalman mandou a conferência do pré-requisito 1.
+Se houver posição, ordem viva, crítico, DIVERGENTE ou parada no REAL, pare e me chame.
+
+**A conferência dos limites do Kalman (obrigatória, só leitura).** Critério: todo uid com ordens no
+SIMULADOR (ligado alguma vez, em `kalmanativacaolog` com `KALTxtAmbiente='SIMULADOR'` e
+`KALIndLigado=1`, ou com operação de ordens, em `kalmanoperacao` com `KOTxtAmbiente='SIMULADOR'` e
+`KOTxtEstado` não nulo) tem `KCVlrLimiteDia` vazio (R$ 1.000) ou > 0 na `kalmanconfig`. Limite 0 ou uid
+sem linha barra. O script é do CC do Kalman, fica na .53 (fora dos repositórios) e lê as credenciais do
+`/etc/kalman/service.env` sem imprimi-las; a consulta SQL está nele.
+```bash
+systemd-run --user --quiet --wait --pipe -p MemoryMax=2G nice -n 19 python3 /var/lib/kalman/perda-dia-sim/conferir_limites_sim.py; echo "rc=$?"
+#   uma linha por uid ("uid N: R$ … -> ok") e, no fim, "… PASSA" com rc=0
+#   "BARRA (n)" com rc=1: PARE. Corrija o limite do uid na tela de limites do Kalman e rode de novo
+#   rc=2 (erro de leitura): PARE e chame o CC do Kalman
+```
+Sem `PASSA` com rc=0, a instalação não segue.
 
 ## 2. Guardar o que está instalado
 
