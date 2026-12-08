@@ -274,3 +274,22 @@ Referência do lado Kalman: `~/meus_scripts/KalmanWIN-f4/docs/SPEC-F4-QTD-N-KALM
 - E4: roteiros 153–161. O executor ganhou `qtd_max=` no `entrada` e `e=OP:LADO:UID:QTD:QTD_MAX` e
   `ambiente=` no `sinal`.
 - `deploy/service.env.example`: sem as `REAL_LIMITE_*`.
+
+## 10. Aceite no SIMULADOR Flexscan (E5, 08/12)
+
+Instalada na .53 em 07/12 15:05 (`4838edb5026f`); no `main` desde 07/12 (`978d590`).
+
+- **Aceita no SIMULADOR Flexscan com 10 contratos** (5725, `S-1117150`, WINZ26; operações 235022,
+  235024, 235025 e seguintes), cobrindo entrada, ajuste do stop (TRSP), stop manual, stop executada,
+  saída e virada. Todos os fills vieram com `delta=10 cum=10`, num retrato só e com o preço médio de
+  vários níveis. Não houve nenhum `PROTECAO_QTD_DIVERGENTE` nem nenhum WARN "saída parcial tratada
+  como total". A etapa de 2 contratos não aconteceu, porque o Moderado do 5725 estava em 10.
+- **Execução parcial na Flexscan:** não foi vista ao vivo. **O suporte da Flexscan confirmou (08/12):**
+  a ordem simples (SO, o `POST /orders`) não tem clip; o parcial só acontece se o livro não tiver
+  quantidade até o limite da ordem (ex.: compra de 150 com 100 no livro). Com o teto de 15 no WIN, o
+  parcial natural deve ser raro. O `MaxFloor` existe só no `POST /algos` (`sorder`), que o serviço não usa.
+- **Decisão do George (08/12): nada a codar.** O parcial fica coberto pelos roteiros 150–161 (Flexscan
+  falsa e PnT). A semântica do `qtty` na edição (o SIM-2) continua sem prova ao vivo; se a Flexscan
+  ignorar o `qtty`, o E3 alerta (`PROTECAO_QTD_DIVERGENTE`) e recria a stop com a posição.
+- **Pendente:** o SIMULADOR PnT com N e o REAL com N. O REAL depende da margem da conta 4582351 e de
+  decisão do George.
