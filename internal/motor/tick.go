@@ -408,7 +408,8 @@ func (m *Motor) observarPrecoFlexscan() {
 
 func (m *Motor) verificarPerdaDoDia() {
 	// v1.36 §2 (D7): no REAL, sem a Parada automática por perda do dia (o disjuntor é do Kalman, por uid)
-	if m.parada != nil || m.amb == dominio.AmbienteReal {
+	// SPEC-TECNICA-PERDA-DIA-SIM: com LIMITE_PERDA_DIA_PTS ≤ 0 (o padrão), desligada também no SIMULADOR
+	if m.parada != nil || m.amb == dominio.AmbienteReal || m.p.PerdaDiaPts <= 0 {
 		return
 	}
 	px, ok := m.precoDoDia(m.precos.Ler())

@@ -1,0 +1,52 @@
+cenario 162 SPEC-TECNICA-PERDA-DIA-SIM: com LIMITE_PERDA_DIA_PTS=0 a perda do dia fica desligada no SIMULADOR — 5 a 130010 com o mercado a 129600 (−410 × 5 = −2050, além dos 1500 do padrão antigo) não para; a saída do gestor realiza −2075 e a entrada seguinte é aceita, sem PARADA nem PERDA_DIARIA; o resultado_dia_pts continua no /saude
+hora 2026-12-08 11:50:00
+# 0 explícito: no código antigo, qualquer resultado ≤ 0 pararia a instância. Sem a chave (o padrão 0),
+# o mesmo; o padrão está no TestPerdaDoDiaDesligadaPorPadrao, e os roteiros 15 e 159 provam a ligada.
+config LIMITE_PERDA_DIA_PTS=0
+config LIMITE_POSICAO_MAX=5
+config LIMITE_QTD_ORDEM=5
+config LIMITE_MENSAGENS_MIN=1000
+
+executa INICIO
+entrada 16201 C qtd=5
+resposta aceito=true
+recebe 35=D 11=KM-E-16201-1 38=5 44=130020 847=1031
+envia @ER 11=KM-E-16201-1 37=dsa.16201.E 150=F 39=2 54=1 38=5 44=130020 847=1031 32=5 31=130010 14=5 151=0 6=130010
+evento ENTRADA_EXECUTADA operacao_id=16201 qtd=5 qtd_total=5
+recebe 35=D 11=KM-P-16201-1 38=5 847=1014 20828=129510 20829=129410
+envia @ER 11=KM-P-16201-1 37=dsa.16201.P 150=0 39=0 54=2 38=5 44=129410 847=1014 14=0 151=5 6=0
+evento PROTEGIDA operacao_id=16201 qtd=5
+
+# aberta: (129600 − 130010) × 5 = −2050
+preco bid=129595 ask=129600 preco=129600
+avanca 200ms
+sem_alerta PARADA
+saude parada=null posicao=5 limites.resultado_dia_pts=-2050
+avanca 5s
+sem_alerta PARADA
+saude parada=null
+nada
+
+# a saída do gestor realiza (129595 − 130010) × 5 = −2075
+saida 16201 V STOP
+resposta aceito=true
+recebe 35=F 11=KM-P-16201-2 41=KM-P-16201-1 37=dsa.16201.P
+envia @ER 11=KM-P-16201-2 41=KM-P-16201-1 37=dsa.16201.P 150=4 39=4 54=2 38=5 44=129410 847=1014 14=0 151=0 6=0
+recebe 35=D 11=KM-S-16201-1 38=5 54=2 847=1031
+envia @ER 11=KM-S-16201-1 37=dsa.16201.S 150=F 39=2 54=2 38=5 44=129545 847=1031 32=5 31=129595 14=5 151=0 6=129595
+evento ZERADA operacao_id=16201 origem=GESTOR pnl_pts=-2075
+saude posicao=0 parada=null limites.resultado_dia_pts=-2075
+
+# a entrada seguinte é aceita (com a chave > 0, sairia PERDA_DIARIA)
+avanca 61s
+sem_alerta PARADA
+entrada 16202 C
+resposta aceito=true
+recebe 35=D 11=KM-E-16202-1 38=1 847=1031
+envia @ER 11=KM-E-16202-1 37=dsa.16202.E 150=F 39=2 54=1 38=1 44=129610 847=1031 32=1 31=129600 14=1 151=0 6=129600
+evento ENTRADA_EXECUTADA operacao_id=16202 qtd=1 qtd_total=1
+recebe 35=D 11=KM-P-16202-1 38=1 847=1014
+envia @ER 11=KM-P-16202-1 37=dsa.16202.P 150=0 39=0 54=2 38=1 44=129000 847=1014 14=0 151=1 6=0
+evento PROTEGIDA operacao_id=16202 qtd=1
+saude parada=null posicao=1 limites.resultado_dia_pts=-2075
+nada

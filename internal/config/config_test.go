@@ -33,6 +33,18 @@ func TestPadroesLimites(t *testing.T) {
 	}
 }
 
+// SPEC-TECNICA-PERDA-DIA-SIM: a perda do dia vem desligada (0); o valor do env continua valendo.
+func TestPerdaDoDiaDesligadaPorPadrao(t *testing.T) {
+	if p := Novo(nil).Parametros(); p.PerdaDiaPts != 0 {
+		t.Errorf("LIMITE_PERDA_DIA_PTS padrão = %d, esperava 0 (desligada)", p.PerdaDiaPts)
+	}
+	for v, esp := range map[string]int64{"600": 600, "0": 0, "-5": -5} {
+		if p := Novo(map[string]string{"LIMITE_PERDA_DIA_PTS": v}).Parametros(); p.PerdaDiaPts != esp {
+			t.Errorf("LIMITE_PERDA_DIA_PTS=%s → %d, esperava %d", v, p.PerdaDiaPts, esp)
+		}
+	}
+}
+
 func TestIntervalo(t *testing.T) {
 	i, f := Novo(nil).Intervalo("FONTE_JANELA", "09:00-18:25")
 	if i != 9*time.Hour || f != 18*time.Hour+25*time.Minute {

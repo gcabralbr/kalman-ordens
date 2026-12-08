@@ -255,7 +255,7 @@ func (c Config) Parametros() Parametros {
 		EntradasPorMinuto:  c.Inteiro("LIMITE_ENTRADAS_MIN", 400),
 		MensagensPorMinuto: c.Inteiro("LIMITE_MENSAGENS_MIN", 3000),
 		EntradasPorDia:     c.Inteiro("LIMITE_ENTRADAS_DIA", 3000),
-		PerdaDiaPts:        c.Pontos("LIMITE_PERDA_DIA_PTS", 1500),
+		PerdaDiaPts:        c.Pontos("LIMITE_PERDA_DIA_PTS", 0), // SPEC-TECNICA-PERDA-DIA-SIM: ≤ 0 = desligada
 		BookDescoladoPts:   c.Pontos("LIMITE_BOOK_DESCOLADO_PTS", 150),
 		RecusasParaParada:  c.Inteiro("LIMITE_RECUSAS_PARADA", 50),
 
